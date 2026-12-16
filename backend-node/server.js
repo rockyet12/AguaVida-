@@ -16,6 +16,30 @@ initializeApp();
 const db = getFirestore();
 const auth = getAuth();
 
+const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY;
+
+async function verifyFirebasePassword(email, password) {
+  if (!FIREBASE_API_KEY) {
+    const error = new Error('FIREBASE_API_KEY no configurada: no se puede validar la contraseña');
+    error.status = 503;
+    throw error;
+  }
+
+  const response = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_API_KEY}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, returnSecureToken: false })
+    }
+  );
+
+  if (!response.ok) return null;
+
+  const data = await response.json();
+  return data.localId || null;
+}
+
 // Configurar __dirname para ES modules
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -112,12 +136,18 @@ app.post('/api/auth/register', async (req, res) => {
 app.post('/api/auth/login', async (req, res) => {
   try {
     const { email, password } = req.body;
-    
+
     if (!email || !password) {
       return res.status(400).json({ error: 'Email y contraseña son obligatorios' });
     }
-    
-    // Buscar usuario en Firestore
+
+    // Validar credenciales contra Firebase Auth
+    const verifiedUid = await verifyFirebasePassword(email, password);
+    if (!verifiedUid) {
+      return res.status(401).json({ error: 'Usuario o contraseña incorrectos' });
+    }
+
+    // Buscar perfil en Firestore
     const userSnapshot = await db.collection('usuarios')
       .where('email', '==', email)
       .limit(1)
@@ -128,16 +158,14 @@ app.post('/api/auth/login', async (req, res) => {
     }
 
     const userData = userSnapshot.docs[0].data();
-    
-    // Log para debugging
+
     console.log(`✅ Login exitoso para: ${email}`);
 
-    // En producción, usar Firebase SDK en cliente para autenticación
-    res.json({ 
+    res.json({
       message: 'Login exitoso',
-      uid: userData.uid,
+      uid: userData.uid || verifiedUid,
       user: {
-        uid: userData.uid,
+        uid: userData.uid || verifiedUid,
         email: userData.email,
         nombre: userData.nombre,
         telefono: userData.telefono || ''
@@ -145,7 +173,7 @@ app.post('/api/auth/login', async (req, res) => {
     });
   } catch (error) {
     console.error('❌ Error en login:', error.message);
-    res.status(500).json({ error: error.message });
+    res.status(error.status || 500).json({ error: error.message });
   }
 });
 
