@@ -3,10 +3,11 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import multer from 'multer';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 
 dotenv.config();
 
@@ -23,10 +24,16 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Crear carpeta de uploads si no existe
+const uploadsDir = path.join(__dirname, '../front-end/assets/uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
 // Configurar almacenamiento de multer
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, path.join(__dirname, '../front-end/assets/uploads'));
+    cb(null, uploadsDir);
   },
   filename: (req, file, cb) => {
     const uniqueName = Date.now() + '-' + Math.random().toString(36).substring(7) + path.extname(file.originalname);
@@ -244,7 +251,7 @@ app.post('/api/reportes', upload.array('fotos', 5), async (req, res) => {
 
     // Actualizar contador de reportes del usuario
     await db.collection('usuarios').doc(uid).update({
-      reportesCount: require('firebase-admin').firestore.FieldValue.increment(1),
+      reportesCount: FieldValue.increment(1),
       ultimoReporte: new Date().toISOString()
     });
 
