@@ -53,6 +53,11 @@ async function crearReporte(titulo, descripcion, ubicacion, lat, lng, uid) {
   });
 }
 
+// Función para obtener reportes de un usuario
+async function obtenerReportesUsuario(uid) {
+  return fetchAPI(`/reportes/usuario/${uid}`);
+}
+
 // Función para obtener reporte específico
 async function obtenerReporte(id) {
   return fetchAPI(`/reportes/${id}`);
