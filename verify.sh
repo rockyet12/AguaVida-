@@ -1,5 +1,7 @@
 #!/bin/bash
 
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+
 # Script de verificación - Agua Vida
 # Este script verifica que todo esté configurado correctamente
 
@@ -44,11 +46,11 @@ echo ""
 echo "3️⃣  Verificando estructura de carpetas..."
 
 FOLDERS=(
-    "/home/roque/Agua-Vida/backend-node"
-    "/home/roque/Agua-Vida/front-end"
-    "/home/roque/Agua-Vida/front-end/assets"
-    "/home/roque/Agua-Vida/front-end/style"
-    "/home/roque/Agua-Vida/front-end/js"
+    "$SCRIPT_DIR/backend-node"
+    "$SCRIPT_DIR/front-end"
+    "$SCRIPT_DIR/front-end/assets"
+    "$SCRIPT_DIR/front-end/style"
+    "$SCRIPT_DIR/front-end/js"
 )
 
 for folder in "${FOLDERS[@]}"; do
@@ -63,7 +65,7 @@ done
 # 4. Verificar carpeta de uploads
 echo ""
 echo "4️⃣  Verificando carpeta de uploads..."
-UPLOADS_DIR="/home/roque/Agua-Vida/front-end/assets/uploads"
+UPLOADS_DIR="$SCRIPT_DIR/front-end/assets/uploads"
 if [ -d "$UPLOADS_DIR" ]; then
     echo -e "${GREEN}✅ Carpeta de uploads existe${NC}"
 else
@@ -77,18 +79,18 @@ echo ""
 echo "5️⃣  Verificando archivos clave..."
 
 FILES=(
-    "/home/roque/Agua-Vida/backend-node/server.js"
-    "/home/roque/Agua-Vida/backend-node/package.json"
-    "/home/roque/Agua-Vida/backend-node/.env"
-    "/home/roque/Agua-Vida/front-end/index.html"
-    "/home/roque/Agua-Vida/front-end/login.html"
-    "/home/roque/Agua-Vida/front-end/register.html"
-    "/home/roque/Agua-Vida/front-end/reportar.html"
-    "/home/roque/Agua-Vida/front-end/mapa.html"
-    "/home/roque/Agua-Vida/front-end/js/auth.js"
-    "/home/roque/Agua-Vida/front-end/js/reportar.js"
-    "/home/roque/Agua-Vida/front-end/style/global.css"
-    "/home/roque/Agua-Vida/start.sh"
+    "$SCRIPT_DIR/backend-node/server.js"
+    "$SCRIPT_DIR/backend-node/package.json"
+    "$SCRIPT_DIR/backend-node/.env"
+    "$SCRIPT_DIR/front-end/index.html"
+    "$SCRIPT_DIR/front-end/login.html"
+    "$SCRIPT_DIR/front-end/register.html"
+    "$SCRIPT_DIR/front-end/reportar.html"
+    "$SCRIPT_DIR/front-end/mapa.html"
+    "$SCRIPT_DIR/front-end/js/auth.js"
+    "$SCRIPT_DIR/front-end/js/reportar.js"
+    "$SCRIPT_DIR/front-end/style/global.css"
+    "$SCRIPT_DIR/start.sh"
 )
 
 for file in "${FILES[@]}"; do
@@ -103,7 +105,7 @@ done
 # 6. Verificar dependencias de npm
 echo ""
 echo "6️⃣  Verificando dependencias del backend..."
-if [ -d "/home/roque/Agua-Vida/backend-node/node_modules" ]; then
+if [ -d "$SCRIPT_DIR/backend-node/node_modules" ]; then
     echo -e "${GREEN}✅ node_modules del backend existe${NC}"
 else
     echo -e "${YELLOW}⚠️  node_modules del backend no existe. Instala con:${NC}"
@@ -112,7 +114,7 @@ fi
 
 echo ""
 echo "7️⃣  Verificando dependencias del frontend..."
-if [ -d "/home/roque/Agua-Vida/front-end/node_modules" ]; then
+if [ -d "$SCRIPT_DIR/front-end/node_modules" ]; then
     echo -e "${GREEN}✅ node_modules del frontend existe${NC}"
 else
     echo -e "${YELLOW}⚠️  node_modules del frontend no existe. Instala con:${NC}"
@@ -122,7 +124,7 @@ fi
 # 8. Verificar .env
 echo ""
 echo "8️⃣  Verificando configuración de .env..."
-ENV_FILE="/home/roque/Agua-Vida/backend-node/.env"
+ENV_FILE="$SCRIPT_DIR/backend-node/.env"
 if grep -q "tu-project-id" "$ENV_FILE" || grep -q "tu_project_id_aqui" "$ENV_FILE"; then
     echo -e "${YELLOW}⚠️  IMPORTANTE: .env tiene valores de placeholder${NC}"
     echo -e "${YELLOW}   Reemplaza con tus credenciales reales de Firebase${NC}"

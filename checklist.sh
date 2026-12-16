@@ -1,5 +1,7 @@
 #!/bin/bash
 
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+
 # CHECKLIST DE VERIFICACIÓN - AGUA VIDA
 # Este script verifica que todo está listo para producción
 
@@ -41,19 +43,19 @@ echo ""
 echo "📁 ESTRUCTURA DE CARPETAS"
 echo "─────────────────────────────────────────────"
 
-[ -d "/home/roque/Agua-Vida/backend-node" ]
+[ -d "$SCRIPT_DIR/backend-node" ]
 check $? "Carpeta backend-node existe"
 
-[ -d "/home/roque/Agua-Vida/front-end" ]
+[ -d "$SCRIPT_DIR/front-end" ]
 check $? "Carpeta front-end existe"
 
-[ -d "/home/roque/Agua-Vida/front-end/assets/uploads" ]
+[ -d "$SCRIPT_DIR/front-end/assets/uploads" ]
 check $? "Carpeta uploads existe"
 
-[ -d "/home/roque/Agua-Vida/front-end/js" ]
+[ -d "$SCRIPT_DIR/front-end/js" ]
 check $? "Carpeta js existe"
 
-[ -d "/home/roque/Agua-Vida/front-end/style" ]
+[ -d "$SCRIPT_DIR/front-end/style" ]
 check $? "Carpeta style existe"
 
 # ============================================
@@ -63,13 +65,13 @@ echo ""
 echo "⚙️  ARCHIVOS DEL BACKEND"
 echo "─────────────────────────────────────────────"
 
-[ -f "/home/roque/Agua-Vida/backend-node/server.js" ]
+[ -f "$SCRIPT_DIR/backend-node/server.js" ]
 check $? "server.js existe"
 
-[ -f "/home/roque/Agua-Vida/backend-node/package.json" ]
+[ -f "$SCRIPT_DIR/backend-node/package.json" ]
 check $? "package.json existe"
 
-[ -f "/home/roque/Agua-Vida/backend-node/.env" ]
+[ -f "$SCRIPT_DIR/backend-node/.env" ]
 check $? ".env existe"
 
 # ============================================
@@ -79,19 +81,19 @@ echo ""
 echo "🌐 ARCHIVOS DEL FRONTEND"
 echo "─────────────────────────────────────────────"
 
-[ -f "/home/roque/Agua-Vida/front-end/index.html" ]
+[ -f "$SCRIPT_DIR/front-end/index.html" ]
 check $? "index.html existe"
 
-[ -f "/home/roque/Agua-Vida/front-end/login.html" ]
+[ -f "$SCRIPT_DIR/front-end/login.html" ]
 check $? "login.html existe"
 
-[ -f "/home/roque/Agua-Vida/front-end/register.html" ]
+[ -f "$SCRIPT_DIR/front-end/register.html" ]
 check $? "register.html existe"
 
-[ -f "/home/roque/Agua-Vida/front-end/reportar.html" ]
+[ -f "$SCRIPT_DIR/front-end/reportar.html" ]
 check $? "reportar.html existe"
 
-[ -f "/home/roque/Agua-Vida/front-end/mapa.html" ]
+[ -f "$SCRIPT_DIR/front-end/mapa.html" ]
 check $? "mapa.html existe"
 
 # ============================================
@@ -101,13 +103,13 @@ echo ""
 echo "📜 ARCHIVOS JAVASCRIPT"
 echo "─────────────────────────────────────────────"
 
-[ -f "/home/roque/Agua-Vida/front-end/js/auth.js" ]
+[ -f "$SCRIPT_DIR/front-end/js/auth.js" ]
 check $? "auth.js existe"
 
-[ -f "/home/roque/Agua-Vida/front-end/js/reportar.js" ]
+[ -f "$SCRIPT_DIR/front-end/js/reportar.js" ]
 check $? "reportar.js existe"
 
-[ -f "/home/roque/Agua-Vida/front-end/js/api.js" ]
+[ -f "$SCRIPT_DIR/front-end/js/api.js" ]
 check $? "api.js existe"
 
 # ============================================
@@ -117,13 +119,13 @@ echo ""
 echo "🎨 ARCHIVOS CSS"
 echo "─────────────────────────────────────────────"
 
-[ -f "/home/roque/Agua-Vida/front-end/style/global.css" ]
+[ -f "$SCRIPT_DIR/front-end/style/global.css" ]
 check $? "global.css existe"
 
-[ -f "/home/roque/Agua-Vida/front-end/style/auth.css" ]
+[ -f "$SCRIPT_DIR/front-end/style/auth.css" ]
 check $? "auth.css existe"
 
-[ -f "/home/roque/Agua-Vida/front-end/style/reportar.css" ]
+[ -f "$SCRIPT_DIR/front-end/style/reportar.css" ]
 check $? "reportar.css existe"
 
 # ============================================
@@ -133,16 +135,16 @@ echo ""
 echo "⚙️  SCRIPTS Y CONFIGURACIÓN"
 echo "─────────────────────────────────────────────"
 
-[ -f "/home/roque/Agua-Vida/start.sh" ]
+[ -f "$SCRIPT_DIR/start.sh" ]
 check $? "start.sh existe"
 
-[ -f "/home/roque/Agua-Vida/verify.sh" ]
+[ -f "$SCRIPT_DIR/verify.sh" ]
 check $? "verify.sh existe"
 
-[ -f "/home/roque/Agua-Vida/RESUMEN-FINAL.md" ]
+[ -f "$SCRIPT_DIR/RESUMEN-FINAL.md" ]
 check $? "RESUMEN-FINAL.md existe"
 
-[ -f "/home/roque/Agua-Vida/INSTRUCCIONES-FUNCIONAL.md" ]
+[ -f "$SCRIPT_DIR/INSTRUCCIONES-FUNCIONAL.md" ]
 check $? "INSTRUCCIONES-FUNCIONAL.md existe"
 
 # ============================================
@@ -152,7 +154,7 @@ echo ""
 echo "📦 DEPENDENCIAS NPM"
 echo "─────────────────────────────────────────────"
 
-if [ -d "/home/roque/Agua-Vida/backend-node/node_modules" ]; then
+if [ -d "$SCRIPT_DIR/backend-node/node_modules" ]; then
     echo "✅ Backend node_modules instalados"
     PASSED=$((PASSED + 1))
 else
@@ -161,7 +163,7 @@ else
 fi
 TOTAL=$((TOTAL + 1))
 
-if [ -d "/home/roque/Agua-Vida/front-end/node_modules" ]; then
+if [ -d "$SCRIPT_DIR/front-end/node_modules" ]; then
     echo "✅ Frontend node_modules instalados"
     PASSED=$((PASSED + 1))
 else
@@ -177,7 +179,7 @@ echo ""
 echo "🔐 CONFIGURACIÓN FIREBASE"
 echo "─────────────────────────────────────────────"
 
-ENV_FILE="/home/roque/Agua-Vida/backend-node/.env"
+ENV_FILE="$SCRIPT_DIR/backend-node/.env"
 
 if grep -q "FIREBASE_PROJECT_ID=" "$ENV_FILE"; then
     if grep -q "tu-project-id\|tu_project_id" "$ENV_FILE"; then
