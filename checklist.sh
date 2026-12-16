@@ -159,7 +159,7 @@ if [ -d "$SCRIPT_DIR/backend-node/node_modules" ]; then
     PASSED=$((PASSED + 1))
 else
     echo "❌ Backend node_modules no instalados"
-    echo "   Ejecuta: cd /home/roque/Agua-Vida/backend-node && npm install"
+    echo "   Ejecuta: cd $SCRIPT_DIR/backend-node && npm install"
 fi
 TOTAL=$((TOTAL + 1))
 
@@ -168,7 +168,7 @@ if [ -d "$SCRIPT_DIR/front-end/node_modules" ]; then
     PASSED=$((PASSED + 1))
 else
     echo "❌ Frontend node_modules no instalados"
-    echo "   Ejecuta: cd /home/roque/Agua-Vida/front-end && npm install"
+    echo "   Ejecuta: cd $SCRIPT_DIR/front-end && npm install"
 fi
 TOTAL=$((TOTAL + 1))
 
@@ -234,7 +234,7 @@ if [ $PASSED -eq $TOTAL ]; then
     echo ""
     echo "🚀 PRÓXIMOS PASOS:"
     echo "   1. Abre el archivo .env y completa tus credenciales de Firebase"
-    echo "   2. Ejecuta: cd /home/roque/Agua-Vida && bash start.sh"
+    echo "   2. Ejecuta: cd $SCRIPT_DIR && bash start.sh"
     echo "   3. Abre: http://localhost:3000"
     echo ""
 else

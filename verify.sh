@@ -109,7 +109,7 @@ if [ -d "$SCRIPT_DIR/backend-node/node_modules" ]; then
     echo -e "${GREEN}✅ node_modules del backend existe${NC}"
 else
     echo -e "${YELLOW}⚠️  node_modules del backend no existe. Instala con:${NC}"
-    echo "cd /home/roque/Agua-Vida/backend-node && npm install"
+    echo "cd $SCRIPT_DIR/backend-node && npm install"
 fi
 
 echo ""
@@ -118,7 +118,7 @@ if [ -d "$SCRIPT_DIR/front-end/node_modules" ]; then
     echo -e "${GREEN}✅ node_modules del frontend existe${NC}"
 else
     echo -e "${YELLOW}⚠️  node_modules del frontend no existe. Instala con:${NC}"
-    echo "cd /home/roque/Agua-Vida/front-end && npm install"
+    echo "cd $SCRIPT_DIR/front-end && npm install"
 fi
 
 # 8. Verificar .env
@@ -140,7 +140,7 @@ if [ $PROBLEMS -eq 0 ]; then
     echo -e "${GREEN}✅ ¡TODO LISTO! La aplicación está correctamente configurada.${NC}"
     echo ""
     echo "Próximos pasos:"
-    echo "1. cd /home/roque/Agua-Vida"
+    echo "1. cd $SCRIPT_DIR"
     echo "2. bash start.sh"
     echo ""
     echo "Luego abre: http://localhost:3000"
