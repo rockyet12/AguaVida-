@@ -324,7 +324,7 @@ async function submitReport() {
     formData.append('uid', uid);
 
     // Enviar a la API
-    const response = await fetch('http://localhost:5000/api/reportes', {
+    const response = await fetch(`${API_BASE_URL}/reportes`, {
       method: 'POST',
       body: formData
     });

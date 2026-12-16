@@ -1,5 +1,5 @@
 // Configuración de la API
-const API_BASE_URL = 'http://localhost:5000/api';
+const API_BASE_URL = window.AGUAVIDA_CONFIG.API_BASE_URL;
 
 // Función para hacer peticiones GET
 async function fetchAPI(endpoint, options = {}) {
