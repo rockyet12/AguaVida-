@@ -169,6 +169,19 @@ Agua-Vida/
 
 ### Ejecutar suite de pruebas
 ```bash
+cd backend-node
+npm test
+```
+
+### Servidor de pruebas local (sin Firebase)
+```bash
+cd backend-node
+npm run start:test
+```
+Corre en el puerto 5001. Para que el frontend apunte a ese puerto, definí `window.AGUAVIDA_API_URL = 'http://localhost:5001/api'` antes de cargar `js/config.js`, o editá la URL por defecto en `front-end/js/config.js`.
+
+### Probar la API manualmente con el servidor activo
+```bash
 bash test-api.sh
 ```
 
@@ -243,12 +256,13 @@ Para usar Firebase en producción:
    cd backend-node
    cp .env.example .env
    # Edita .env con tus credenciales
+   # Incluí FIREBASE_API_KEY (Web API key) para validar el login
    ```
 
-4. **Configura frontend**
+4. **Configura la URL del backend**
    ```bash
-   # Edita front-end/js/firebase.js
-   # Agrega tu apiKey, authDomain, projectId, etc.
+   # Edita front-end/js/config.js si tu API no corre en http://localhost:5000/api
+   # (o definí window.AGUAVIDA_API_URL antes de cargar config.js)
    ```
 
 5. **Inicia con servidor de producción**
