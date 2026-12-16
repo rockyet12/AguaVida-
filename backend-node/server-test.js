@@ -9,14 +9,14 @@ import path from 'path';
 import fs from 'fs';
 import cors from 'cors';
 import crypto from 'node:crypto';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { dirname } from 'path';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const app = express();
-const PORT = 5001; // Puerto diferente para no conflictuar
+const PORT = process.env.PORT || 5001; // Puerto diferente para no conflictuar
 
 // ✅ Middleware
 app.use(cors());
@@ -389,13 +389,17 @@ app.use((req, res) => {
 
 // ========== INICIAR SERVIDOR ==========
 
-app.listen(PORT, () => {
-  console.log(`\n🚀 Servidor de prueba corriendo en http://localhost:${PORT}`);
-  console.log(`📍 API Base URL: http://localhost:${PORT}/api`);
-  console.log(`📁 Carpeta de uploads: ${uploadsDir}`);
-  console.log(`\n📊 Estadísticas disponibles en: http://localhost:${PORT}/api/stats\n`);
-  console.log('✅ Este servidor usa almacenamiento en memoria (para pruebas)');
-  console.log('✅ Las fotos se guardan en: /front-end/assets/uploads/\n');
-});
+const isMainModule = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isMainModule) {
+  app.listen(PORT, () => {
+    console.log(`\n🚀 Servidor de prueba corriendo en http://localhost:${PORT}`);
+    console.log(`📍 API Base URL: http://localhost:${PORT}/api`);
+    console.log(`📁 Carpeta de uploads: ${uploadsDir}`);
+    console.log(`\n📊 Estadísticas disponibles en: http://localhost:${PORT}/api/stats\n`);
+    console.log('✅ Este servidor usa almacenamiento en memoria (para pruebas)');
+    console.log('✅ Las fotos se guardan en: /front-end/assets/uploads/\n');
+  });
+}
 
 export default app;
