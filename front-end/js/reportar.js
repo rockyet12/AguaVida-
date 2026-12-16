@@ -6,6 +6,8 @@ const uploadedPhotos = [];
 
 // Inicializar formulario
 document.addEventListener('DOMContentLoaded', () => {
+  if (!requireLogin()) return;
+
   const form = document.getElementById('reportForm');
   
   // Event listeners para los botones de paso
@@ -370,9 +372,4 @@ function showSuccess(message) {
   }, 5000);
 }
 
-// Logout
-function logout() {
-  localStorage.removeItem('userUID');
-  localStorage.removeItem('userToken');
-  window.location.href = '/login.html';
-}
+// Logout se define en auth.js
