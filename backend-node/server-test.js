@@ -8,6 +8,7 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import cors from 'cors';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 
@@ -61,6 +62,38 @@ const database = {
   reportes: []
 };
 
+// 🔐 Hashing de contraseñas con scrypt (sin dependencias externas)
+function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function verifyPassword(password, stored) {
+  if (typeof stored !== 'string') return false;
+  const [salt, hash] = stored.split(':');
+  if (!salt || !hash) return false;
+  const expected = Buffer.from(hash, 'hex');
+  const actual = crypto.scryptSync(password, salt, 64);
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
+
+function publicUser(user) {
+  if (!user) return user;
+  const { passwordHash, ...rest } = user;
+  return rest;
+}
+
+function findUserByEmail(email) {
+  return database.usuarios[email] || null;
+}
+
+function findUserByUid(uid) {
+  const email = Object.keys(database.usuarios).find(
+    email => database.usuarios[email].uid === uid
+  );
+  return email ? database.usuarios[email] : null;
+}
+
 console.log('\n╔════════════════════════════════════════════════════════════════╗');
 console.log('║     🧪 SERVIDOR DE PRUEBA - AGUA VIDA (LOCAL, SIN FIREBASE)    ║');
 console.log('╚════════════════════════════════════════════════════════════════╝\n');
@@ -76,6 +109,10 @@ app.post('/api/auth/register', (req, res) => {
       return res.status(400).json({ error: 'Email, contraseña y nombre son requeridos' });
     }
 
+    if (password.length < 8) {
+      return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres' });
+    }
+
     // Validar que el usuario no exista
     if (database.usuarios[email]) {
       return res.status(400).json({ error: 'El usuario ya existe' });
@@ -89,7 +126,8 @@ app.post('/api/auth/register', (req, res) => {
       nombre,
       telefono: telefono || '',
       createdAt: new Date().toISOString(),
-      reportesCount: 0
+      reportesCount: 0,
+      passwordHash: hashPassword(password)
     };
 
     console.log(`✅ Usuario registrado: ${email} (UID: ${uid})`);
@@ -97,7 +135,7 @@ app.post('/api/auth/register', (req, res) => {
     res.json({
       message: 'Usuario registrado exitosamente',
       uid,
-      user: database.usuarios[email]
+      user: publicUser(database.usuarios[email])
     });
   } catch (error) {
     console.error('❌ Error en registro:', error.message);
@@ -114,18 +152,18 @@ app.post('/api/auth/login', (req, res) => {
       return res.status(400).json({ error: 'Email y contraseña son requeridos' });
     }
 
-    // Verificar que el usuario existe
-    if (!database.usuarios[email]) {
+    // Verificar que el usuario existe y que la contraseña coincide
+    const user = findUserByEmail(email);
+    if (!user || !verifyPassword(password, user.passwordHash)) {
       return res.status(401).json({ error: 'Usuario o contraseña incorrectos' });
     }
 
-    const user = database.usuarios[email];
     console.log(`✅ Login exitoso para: ${email}`);
 
     res.json({
       message: 'Login exitoso',
       uid: user.uid,
-      user
+      user: publicUser(user)
     });
   } catch (error) {
     console.error('❌ Error en login:', error.message);
@@ -235,8 +273,12 @@ app.put('/api/reportes/:id', (req, res) => {
       return res.status(404).json({ error: 'Reporte no encontrado' });
     }
 
-    // Actualizar campos
-    Object.assign(reporte, req.body, { fecha: reporte.fecha });
+    // Actualizar solo los campos permitidos
+    const { titulo, descripcion, estado, gravedad, tipo } = req.body;
+    const actualizables = { titulo, descripcion, estado, gravedad, tipo };
+    for (const [campo, valor] of Object.entries(actualizables)) {
+      if (valor !== undefined) reporte[campo] = valor;
+    }
     console.log(`✅ Reporte actualizado: ${req.params.id}`);
 
     res.json({ message: 'Reporte actualizado', reporte });
@@ -271,7 +313,7 @@ app.get('/api/usuarios/:uid', (req, res) => {
     if (!userEmail) {
       return res.status(404).json({ error: 'Usuario no encontrado' });
     }
-    res.json(database.usuarios[userEmail]);
+    res.json(publicUser(database.usuarios[userEmail]));
   } catch (error) {
     console.error('❌ Error al obtener usuario:', error.message);
     res.status(500).json({ error: error.message });
@@ -285,10 +327,15 @@ app.put('/api/usuarios/:uid', (req, res) => {
       return res.status(404).json({ error: 'Usuario no encontrado' });
     }
 
-    Object.assign(database.usuarios[userEmail], req.body, { uid: req.params.uid });
+    const user = database.usuarios[userEmail];
+    const { nombre, telefono, direccion } = req.body;
+    if (nombre) user.nombre = nombre;
+    if (telefono) user.telefono = telefono;
+    if (direccion) user.direccion = direccion;
+    user.updated = new Date().toISOString();
     console.log(`✅ Usuario actualizado: ${req.params.uid}`);
 
-    res.json({ message: 'Usuario actualizado', user: database.usuarios[userEmail] });
+    res.json({ message: 'Usuario actualizado', user: publicUser(user) });
   } catch (error) {
     console.error('❌ Error al actualizar usuario:', error.message);
     res.status(500).json({ error: error.message });
@@ -316,7 +363,9 @@ app.get('/api/health', (req, res) => {
 
 app.get('/api/stats', (req, res) => {
   res.json({
-    usuarios: database.usuarios,
+    usuarios: Object.fromEntries(
+      Object.entries(database.usuarios).map(([email, user]) => [email, publicUser(user)])
+    ),
     reportes: database.reportes,
     totalFotos: database.reportes.reduce((acc, r) => acc + r.fotos.length, 0),
     fotosDir: {
