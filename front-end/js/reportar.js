@@ -202,10 +202,17 @@ function handlePhotosUpload(e) {
   }
 
   uploadedPhotos.length = 0;
-  preview.innerHTML = '';
+  preview.textContent = '';
+
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
   Array.from(files).forEach((file, index) => {
-    // Validar tamaño (5MB)
+    // Validar tipo y tamaño (5MB) en el cliente antes de subir
+    if (!allowedTypes.includes(file.type)) {
+      showError(`La foto ${index + 1} no es una imagen permitida (JPEG, PNG, WebP o GIF)`);
+      return;
+    }
+
     if (file.size > 5 * 1024 * 1024) {
       showError(`La foto ${index + 1} excede 5MB`);
       return;
@@ -218,40 +225,51 @@ function handlePhotosUpload(e) {
         dataUrl: event.target.result
       });
 
-      // Mostrar preview
-      const photoItem = document.createElement('div');
-      photoItem.className = 'photo-item';
-      photoItem.innerHTML = `
-        <img src="${event.target.result}" alt="Foto ${index + 1}">
-        <button type="button" class="delete-btn" onclick="removePhoto(${index})">
-          <i class="fas fa-trash"></i>
-        </button>
-      `;
-      preview.appendChild(photoItem);
+      renderPhotoPreview();
     };
+    reader.onerror = () => showError(`No se pudo leer la foto ${index + 1}`);
     reader.readAsDataURL(file);
+  });
+}
+
+// Dibuja las miniaturas con DOM seguro (sin innerHTML ni handlers inline)
+function renderPhotoPreview() {
+  const preview = document.getElementById('photoPreview');
+  if (!preview) return;
+
+  preview.textContent = '';
+
+  uploadedPhotos.forEach((photo, index) => {
+    const photoItem = document.createElement('div');
+    photoItem.className = 'photo-item';
+
+    const img = document.createElement('img');
+    img.src = photo.dataUrl;
+    img.alt = `Foto ${index + 1}`;
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'delete-btn';
+    button.setAttribute('aria-label', `Eliminar foto ${index + 1}`);
+
+    const icon = document.createElement('i');
+    icon.className = 'fas fa-trash';
+    button.appendChild(icon);
+
+    button.addEventListener('click', () => removePhoto(index));
+
+    photoItem.appendChild(img);
+    photoItem.appendChild(button);
+    preview.appendChild(photoItem);
   });
 }
 
 // Eliminar foto
 function removePhoto(index) {
   uploadedPhotos.splice(index, 1);
-  document.getElementById('fotos').value = '';
-  
-  const preview = document.getElementById('photoPreview');
-  preview.innerHTML = '';
-  
-  uploadedPhotos.forEach((photo, idx) => {
-    const photoItem = document.createElement('div');
-    photoItem.className = 'photo-item';
-    photoItem.innerHTML = `
-      <img src="${photo.dataUrl}" alt="Foto ${idx + 1}">
-      <button type="button" class="delete-btn" onclick="removePhoto(${idx})">
-        <i class="fas fa-trash"></i>
-      </button>
-    `;
-    preview.appendChild(photoItem);
-  });
+  const input = document.getElementById('fotos');
+  if (input) input.value = '';
+  renderPhotoPreview();
 }
 
 // Actualizar resumen
@@ -279,13 +297,17 @@ function updateReview() {
 
   // Mostrar fotos en review
   const reviewPhotos = document.getElementById('review-fotos');
-  reviewPhotos.innerHTML = '';
+  reviewPhotos.textContent = '';
   if (uploadedPhotos.length === 0) {
-    reviewPhotos.innerHTML = '<small class="text-muted">Sin fotos adjuntas</small>';
+    const empty = document.createElement('small');
+    empty.className = 'text-muted';
+    empty.textContent = 'Sin fotos adjuntas';
+    reviewPhotos.appendChild(empty);
   } else {
-    uploadedPhotos.forEach(photo => {
+    uploadedPhotos.forEach((photo, index) => {
       const img = document.createElement('img');
       img.src = photo.dataUrl;
+      img.alt = `Foto ${index + 1}`;
       img.style.width = '80px';
       img.style.height = '80px';
       img.style.objectFit = 'cover';
@@ -325,26 +347,39 @@ async function submitReport() {
     const uid = localStorage.getItem('userUID') || 'anonimo';
     formData.append('uid', uid);
 
-    // Enviar a la API
+    // Enviar a la API con el token de sesión
     const response = await fetch(`${API_BASE_URL}/reportes`, {
       method: 'POST',
+      headers: { ...authHeaders() },
       body: formData
     });
 
+    if (response.status === 401) {
+      handleUnauthorized();
+      showError('Tu sesión expiró. Volvé a iniciar sesión para enviar el reporte.');
+      return;
+    }
+
     if (response.ok) {
-      const data = await response.json();
+      await response.json();
       showSuccess('¡Reporte enviado exitosamente!');
       
       // Limpiar formulario
       document.getElementById('reportForm').reset();
       uploadedPhotos.length = 0;
+      renderPhotoPreview();
       
       // Redirigir después de 2 segundos
       setTimeout(() => {
         window.location.href = '/mapa.html';
       }, 2000);
     } else {
-      const error = await response.json();
+      let error = {};
+      try {
+        error = await response.json();
+      } catch {
+        error = {};
+      }
       showError(error.error || 'Error al enviar el reporte');
     }
   } catch (error) {

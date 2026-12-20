@@ -31,9 +31,23 @@ function colorForGravedad(gravedad) {
 }
 
 function resolveFotoUrl(foto) {
-  if (!foto || !foto.url) return null;
-  if (foto.url.startsWith('http://') || foto.url.startsWith('https://')) return foto.url;
-  return new URL(foto.url, window.AGUAVIDA_CONFIG.API_BASE_URL).href;
+  if (!foto) return null;
+  // Preferimos la ruta relativa (/assets/uploads/...) para que las fotos se
+  // sirvan desde el mismo origen y la CSP no bloquee URLs antiguas con host fijo.
+  const candidate =
+    typeof foto.path === 'string' && foto.path.startsWith('/')
+      ? foto.path
+      : typeof foto.url === 'string'
+        ? foto.url
+        : '';
+  if (!candidate) return null;
+  try {
+    const url = new URL(candidate, window.AGUAVIDA_CONFIG.API_BASE_URL);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return url.href;
+  } catch {
+    return null;
+  }
 }
 
 function buildPopup(reporte) {
@@ -120,8 +134,8 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   const logoutLink = document.getElementById('navLogout');
-  if (!isLoggedIn()) {
+  if (!isLoggedIn() && logoutLink) {
     logoutLink.textContent = 'Iniciar sesión';
-    logoutLink.onclick = () => { window.location.href = '/login.html'; };
+    logoutLink.href = '/login.html';
   }
 });

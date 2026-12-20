@@ -1,0 +1,250 @@
+/* ==========================================
+   PÁGINAS LEGALES Y FOOTER COMÚN - AGUA VIDA
+   ========================================== */
+
+.footer {
+  background-color: var(--dark-color, #1a1a1a);
+  color: #fff;
+  margin-top: 3rem;
+}
+
+/* Los footer deben ocupar el ancho normal aunque la página limite .container */
+.footer .container {
+  max-width: 1140px;
+  margin-top: 0;
+}
+
+.footer h5 {
+  font-size: 1.15rem;
+  margin-bottom: 1rem;
+  color: #fff;
+}
+
+.footer p {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.95rem;
+}
+
+.footer-links {
+  list-style: none;
+  padding-left: 0;
+  margin-bottom: 0;
+}
+
+.footer-links li {
+  margin-bottom: 0.45rem;
+}
+
+.footer-links a,
+.footer a {
+  color: rgba(255, 255, 255, 0.75);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.footer-links a:hover,
+.footer a:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.footer hr {
+  border-color: rgba(255, 255, 255, 0.15);
+  margin: 1.75rem 0;
+}
+
+.footer .legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  justify-content: center;
+  margin-bottom: 0.75rem;
+}
+
+.footer .legal-links a {
+  font-size: 0.88rem;
+}
+
+/* Contenido legal */
+.legal-page {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 2.5rem 1rem 4rem;
+}
+
+.legal-header {
+  margin-bottom: 1.5rem;
+}
+
+.legal-kicker {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--primary-color, #0d6efd);
+  margin-bottom: 0.35rem;
+}
+
+.legal-header h1 {
+  font-size: 2.2rem;
+  line-height: 1.2;
+  margin-bottom: 0.5rem;
+}
+
+.legal-updated {
+  color: #6c757d;
+  font-size: 0.9rem;
+}
+
+.legal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.5rem 0 2rem;
+}
+
+.legal-tabs a {
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid #dee2e6;
+  color: #495057;
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: 0.2s ease;
+}
+
+.legal-tabs a:hover {
+  border-color: var(--primary-color, #0d6efd);
+  color: var(--primary-color, #0d6efd);
+}
+
+.legal-tabs a.active {
+  background: var(--primary-color, #0d6efd);
+  border-color: var(--primary-color, #0d6efd);
+  color: #fff;
+}
+
+.legal-section {
+  background: #fff;
+  border: 1px solid #e9ecef;
+  border-radius: 14px;
+  padding: 1.4rem 1.5rem;
+  margin-bottom: 1.1rem;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.04);
+}
+
+.legal-section h2 {
+  font-size: 1.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.legal-section p,
+.legal-section li {
+  color: #4a5158;
+  font-size: 0.96rem;
+  line-height: 1.65;
+}
+
+.legal-section ul {
+  padding-left: 1.2rem;
+  margin-bottom: 0.5rem;
+}
+
+.legal-section li {
+  margin-bottom: 0.35rem;
+}
+
+.legal-section a {
+  color: var(--primary-color, #0d6efd);
+}
+
+.legal-note {
+  background: #f8f9fa;
+  border-left: 4px solid var(--secondary-color, #0dcaf0);
+  border-radius: 8px;
+  padding: 0.9rem 1.1rem;
+  font-size: 0.88rem;
+  color: #495057;
+  margin-top: 1.5rem;
+}
+
+.legal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.legal-table th,
+.legal-table td {
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid #e9ecef;
+  vertical-align: top;
+  text-align: left;
+}
+
+.legal-table th {
+  background: #f8f9fa;
+  font-weight: 600;
+  color: #343a40;
+}
+
+.legal-table code {
+  font-size: 0.82rem;
+  color: #0d6efd;
+  word-break: break-word;
+}
+
+.legal-table-wrapper {
+  overflow-x: auto;
+  margin-bottom: 0.75rem;
+}
+
+.legal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.legal-status {
+  font-size: 0.88rem;
+  color: #198754;
+}
+
+/* Enlaces legales en el mapa (pantalla completa, sin footer) */
+.legal-links-map {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 998;
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 8px;
+  padding: 0.4rem 0.7rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  font-size: 0.8rem;
+}
+
+.legal-links-map a {
+  color: #0d6efd;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.legal-links-map a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 768px) {
+  .legal-header h1 {
+    font-size: 1.7rem;
+  }
+
+  .legal-section {
+    padding: 1.1rem 1rem;
+  }
+}

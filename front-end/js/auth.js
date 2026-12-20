@@ -19,6 +19,26 @@ document.addEventListener('DOMContentLoaded', () => {
   if (registerForm) {
     registerForm.addEventListener('submit', handleRegister);
   }
+
+  // Cerrar sesión (reemplaza los antiguos onclick inline, bloqueados por CSP)
+  document.querySelectorAll('[data-logout]').forEach((element) => {
+    element.addEventListener('click', (event) => {
+      event.preventDefault();
+      if (isLoggedIn()) {
+        logout();
+      } else {
+        window.location.href = '/login.html';
+      }
+    });
+  });
+
+  // Navegación declarativa para tarjetas/atajos
+  document.querySelectorAll('[data-href]').forEach((element) => {
+    element.addEventListener('click', () => {
+      const target = element.getAttribute('data-href');
+      if (target) window.location.href = target;
+    });
+  });
 });
 
 async function handleLogin(e) {
@@ -45,14 +65,21 @@ async function handleLogin(e) {
       body: JSON.stringify({ email, password })
     });
 
-    const data = await response.json();
+    let data = {};
+    try {
+      data = await response.json();
+    } catch {
+      data = {};
+    }
 
     if (response.ok) {
-      // Guardar datos en localStorage
-      localStorage.setItem('userUID', data.uid || 'user_' + Date.now());
+      // Guardar datos de sesión en localStorage (token firmado por el backend)
+      localStorage.setItem('userUID', data.uid || '');
       localStorage.setItem('userEmail', email);
-      localStorage.setItem('userName', data.user?.nombre || email);
-      localStorage.setItem('userToken', 'token_' + Date.now());
+      localStorage.setItem('userName', (data.user && data.user.nombre) || email);
+      if (data.token) {
+        localStorage.setItem('userToken', data.token);
+      }
 
       showAlert('alert-success', '✅ Login exitoso. Redirigiendo...');
 
@@ -121,7 +148,12 @@ async function handleRegister(e) {
       })
     });
 
-    const data = await response.json();
+    let data = {};
+    try {
+      data = await response.json();
+    } catch {
+      data = {};
+    }
 
     if (response.ok) {
       showAlert('alert-success', '✅ Registro exitoso. Redirigiendo a login...');
@@ -177,10 +209,9 @@ function requireLogin() {
 }
 
 function logout() {
-  localStorage.removeItem('userUID');
-  localStorage.removeItem('userEmail');
-  localStorage.removeItem('userName');
-  localStorage.removeItem('userToken');
+  ['userUID', 'userEmail', 'userName', 'userToken'].forEach((key) => {
+    localStorage.removeItem(key);
+  });
   window.location.href = '/';
 }
 

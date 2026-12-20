@@ -1,20 +1,58 @@
 // Configuración de la API
 const API_BASE_URL = window.AGUAVIDA_CONFIG.API_BASE_URL;
 
-// Función para hacer peticiones GET
+const AUTH_STORAGE_KEYS = ['userUID', 'userEmail', 'userName', 'userToken'];
+
+// Cabecera Authorization con el token de sesión emitido por el backend.
+function authHeaders() {
+  const token = localStorage.getItem('userToken');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+function clearSession() {
+  AUTH_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
+}
+
+// Si la sesión expiró o el token no vale, se limpia y se manda al login
+// cuando el usuario está en una página privada.
+function handleUnauthorized() {
+  clearSession();
+  const path = window.location.pathname;
+  if (/^\/(home|perfil|reportar)(\.html)?$/.test(path)) {
+    window.location.href = '/login.html';
+  }
+}
+
+async function readError(response, fallback) {
+  try {
+    const data = await response.json();
+    if (data && typeof data.error === 'string' && data.error) return data.error;
+  } catch {
+    /* la respuesta no era JSON */
+  }
+  return fallback;
+}
+
+// Función para hacer peticiones a la API
 async function fetchAPI(endpoint, options = {}) {
   try {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
+        ...authHeaders(),
         ...options.headers
       }
     });
 
+    if (response.status === 401 && authHeaders().Authorization) {
+      handleUnauthorized();
+      throw new Error('Tu sesión expiró o no es válida. Volvé a iniciar sesión.');
+    }
+
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Error en la petición');
+      const message = await readError(response, 'Error en la petición');
+      throw new Error(message);
     }
 
     return await response.json();
