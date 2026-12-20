@@ -1,6 +1,7 @@
 /**
  * 🧪 SERVIDOR DE PRUEBA LOCAL - SIN DEPENDENCIA DE FIREBASE
- * Este servidor prueba el almacenamiento de datos sin necesidad de credenciales de Firebase
+ * Este servidor prueba el almacenamiento de datos sin necesidad de credenciales de Firebase.
+ * Comparte los middleware de seguridad de security.js con server.js.
  */
 
 import express from 'express';
@@ -12,17 +13,53 @@ import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { dirname } from 'path';
 
+import {
+  asyncHandler,
+  buildCorsOptions,
+  canAccessUserData,
+  cleanString,
+  createRateLimiter,
+  createRequireAuth,
+  errorHandler,
+  getSessionSecret,
+  httpError,
+  isAllowedImageMime,
+  isProduction,
+  isValidId,
+  issueSessionToken,
+  makeAuthUser,
+  notFoundHandler,
+  rateLimitKey,
+  removeUploadedFiles,
+  safeImageFilename,
+  securityHeaders,
+  staticFileGuard,
+  toPublicReporte,
+  trustProxySetting,
+  validateLogin,
+  validateProfileUpdate,
+  validateRegistration,
+  validateReportCreate,
+  validateReportUpdate,
+  validateUploadedImages,
+  verifySessionToken
+} from './security.js';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 5001; // Puerto diferente para no conflictuar
 
-// ✅ Middleware
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use('/assets', express.static(path.join(__dirname, '../front-end/assets')));
+app.disable('x-powered-by');
+app.set('trust proxy', trustProxySetting());
+getSessionSecret();
+
+// ✅ Middleware de seguridad (estáticos + API)
+app.use(securityHeaders);
+app.use(cors(buildCorsOptions()));
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: false, limit: '64kb' }));
 
 // 📁 Crear carpeta de uploads si no existe
 const uploadsDir = path.join(__dirname, '../front-end/assets/uploads');
@@ -31,28 +68,40 @@ if (!fs.existsSync(uploadsDir)) {
   console.log('✅ Carpeta /assets/uploads/ creada');
 }
 
-// 📸 Configurar Multer para upload de fotos
+const frontendDir = path.join(__dirname, '../front-end');
+
+// 📸 Configurar Multer para upload de fotos (nombre seguro generado por servidor)
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     cb(null, uploadsDir);
   },
   filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname);
-    const filename = `${Date.now()}-${Math.random().toString(36).substring(7)}${ext}`;
+    const filename = safeImageFilename(file.mimetype);
+    if (!filename) return cb(httpError(400, 'Solo se permiten imágenes (JPEG, PNG, WebP o GIF).'));
     cb(null, filename);
   }
 });
 
 const upload = multer({
-  storage: storage,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
+  storage,
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB
+    files: 5,
+    fields: 20,
+    fieldSize: 10 * 1024,
+    fieldNameSize: 50,
+    parts: 30
+  },
   fileFilter: (req, file, cb) => {
-    const allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    if (allowedMimes.includes(file.mimetype)) {
-      cb(null, true);
-    } else {
-      cb(new Error('Tipo de archivo no permitido'));
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const allowedExts = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
+    if (!isAllowedImageMime(file.mimetype)) {
+      return cb(httpError(400, 'Solo se permiten imágenes (JPEG, PNG, WebP o GIF).'));
     }
+    if (ext && !allowedExts.includes(ext)) {
+      return cb(httpError(400, 'La extensión del archivo no es una imagen permitida.'));
+    }
+    cb(null, true);
   }
 });
 
@@ -89,7 +138,7 @@ function findUserByEmail(email) {
 
 function findUserByUid(uid) {
   const email = Object.keys(database.usuarios).find(
-    email => database.usuarios[email].uid === uid
+    (item) => database.usuarios[item].uid === uid
   );
   return email ? database.usuarios[email] : null;
 }
@@ -98,28 +147,55 @@ console.log('\n╔════════════════════�
 console.log('║     🧪 SERVIDOR DE PRUEBA - AGUA VIDA (LOCAL, SIN FIREBASE)    ║');
 console.log('╚════════════════════════════════════════════════════════════════╝\n');
 
+// Rate limiting básico en memoria (login por IP+email e IP sola, registro y upload por IP)
+const loginIpLimiter = createRateLimiter({
+  limit: 50,
+  windowMs: 15 * 60 * 1000,
+  message: 'Demasiados intentos de inicio de sesión desde esta conexión. Probá más tarde.',
+  keyGenerator: rateLimitKey('login-ip')
+});
+const loginLimiter = createRateLimiter({
+  limit: 10,
+  windowMs: 15 * 60 * 1000,
+  message: 'Demasiados intentos de inicio de sesión. Intentá de nuevo en unos minutos.',
+  keyGenerator: (req) =>
+    `${rateLimitKey('login')(req)}|${cleanString(req.body?.email, 254).toLowerCase()}`
+});
+const registerLimiter = createRateLimiter({
+  limit: 10,
+  windowMs: 60 * 60 * 1000,
+  message: 'Demasiadas cuentas creadas desde esta conexión. Probá más tarde.',
+  keyGenerator: rateLimitKey('register')
+});
+const reportLimiter = createRateLimiter({
+  limit: 30,
+  windowMs: 60 * 60 * 1000,
+  message: 'Demasiados reportes enviados desde esta conexión. Probá más tarde.',
+  keyGenerator: rateLimitKey('report')
+});
+
+// Autenticación por token de sesión firmado (sin Firebase en modo prueba)
+const requireAuth = createRequireAuth(async (token) => {
+  const session = verifySessionToken(token);
+  if (!session) return null;
+  return makeAuthUser(session.uid);
+});
+
 // ========== RUTAS DE AUTENTICACIÓN ==========
 
-app.post('/api/auth/register', (req, res) => {
-  try {
-    const { email, password, nombre, telefono } = req.body;
+app.post(
+  '/api/auth/register',
+  registerLimiter,
+  asyncHandler(async (req, res) => {
+    const parsed = validateRegistration(req.body);
+    if (!parsed.ok) throw httpError(400, parsed.error);
+    const { email, password, nombre, telefono } = parsed.value;
 
-    // Validar campos requeridos
-    if (!email || !password || !nombre) {
-      return res.status(400).json({ error: 'Email, contraseña y nombre son requeridos' });
-    }
-
-    if (password.length < 8) {
-      return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres' });
-    }
-
-    // Validar que el usuario no exista
     if (database.usuarios[email]) {
-      return res.status(400).json({ error: 'El usuario ya existe' });
+      throw httpError(400, 'No se pudo completar el registro con esos datos.');
     }
 
-    // Crear usuario
-    const uid = `user_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+    const uid = `user_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
     database.usuarios[email] = {
       uid,
       email,
@@ -130,217 +206,252 @@ app.post('/api/auth/register', (req, res) => {
       passwordHash: hashPassword(password)
     };
 
+    const session = issueSessionToken(uid);
     console.log(`✅ Usuario registrado: ${email} (UID: ${uid})`);
 
     res.json({
       message: 'Usuario registrado exitosamente',
       uid,
+      token: session.token,
+      expiresIn: session.expiresIn,
       user: publicUser(database.usuarios[email])
     });
-  } catch (error) {
-    console.error('❌ Error en registro:', error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
+  })
+);
 
-app.post('/api/auth/login', (req, res) => {
-  try {
-    const { email, password } = req.body;
+app.post(
+  '/api/auth/login',
+  loginIpLimiter,
+  loginLimiter,
+  asyncHandler(async (req, res) => {
+    const parsed = validateLogin(req.body);
+    if (!parsed.ok) throw httpError(400, parsed.error);
+    const { email, password } = parsed.value;
 
-    // Validar campos
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email y contraseña son requeridos' });
-    }
-
-    // Verificar que el usuario existe y que la contraseña coincide
     const user = findUserByEmail(email);
     if (!user || !verifyPassword(password, user.passwordHash)) {
-      return res.status(401).json({ error: 'Usuario o contraseña incorrectos' });
+      throw httpError(401, 'Usuario o contraseña incorrectos.');
     }
 
+    const session = issueSessionToken(user.uid);
     console.log(`✅ Login exitoso para: ${email}`);
 
     res.json({
       message: 'Login exitoso',
       uid: user.uid,
+      token: session.token,
+      expiresIn: session.expiresIn,
       user: publicUser(user)
     });
-  } catch (error) {
-    console.error('❌ Error en login:', error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
+  })
+);
 
 // ========== RUTAS DE REPORTES ==========
 
-app.post('/api/reportes', upload.array('fotos', 5), (req, res) => {
-  try {
-    const { titulo, tipo, descripcion, gravedad, ubicacion, lat, lng, uid } = req.body;
+app.post(
+  '/api/reportes',
+  reportLimiter,
+  requireAuth,
+  upload.array('fotos', 5),
+  asyncHandler(async (req, res) => {
+    const files = Array.isArray(req.files) ? req.files : [];
 
-    // Validar campos requeridos
-    if (!titulo || !tipo || !descripcion || !uid) {
-      return res.status(400).json({ error: 'Campos requeridos faltantes' });
+    try {
+      const parsed = validateReportCreate(req.body);
+      if (!parsed.ok) throw httpError(400, parsed.error);
+
+      const imageCheck = await validateUploadedImages(files, { uploadsDir });
+      if (!imageCheck.ok) throw httpError(400, imageCheck.error);
+
+      const { titulo, tipo, descripcion, gravedad, ubicacion, lat, lng } = parsed.value;
+      const uid = req.auth.uid;
+
+      const fotos = files.map((file) => {
+        const relativePath = `/assets/uploads/${file.filename}`;
+        return {
+          filename: file.filename,
+          path: relativePath,
+          url: relativePath,
+          size: file.size,
+          mimetype: file.mimetype,
+          uploadedAt: new Date().toISOString()
+        };
+      });
+
+      const reporte = {
+        id: `report_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
+        titulo,
+        tipo,
+        descripcion,
+        gravedad,
+        ubicacion,
+        lat,
+        lng,
+        uid,
+        fotos,
+        fotosCount: fotos.length,
+        fecha: new Date().toISOString(),
+        estado: 'pendiente',
+        respuestas: 0,
+        megustasCount: 0
+      };
+
+      database.reportes.push(reporte);
+
+      const user = findUserByUid(uid);
+      if (user) user.reportesCount = (user.reportesCount || 0) + 1;
+
+      console.log(`✅ Reporte creado: "${titulo}" (${fotos.length} fotos) por usuario ${uid}`);
+
+      res.json({
+        message: 'Reporte creado exitosamente',
+        id: reporte.id,
+        reporte
+      });
+    } catch (error) {
+      await removeUploadedFiles(files, { uploadsDir });
+      throw error;
+    }
+  })
+);
+
+app.get(
+  '/api/reportes',
+  asyncHandler(async (req, res) => {
+    const reportes = database.reportes.map((reporte) =>
+      toPublicReporte(reporte.id, reporte)
+    );
+    console.log(`📊 Se obtuvieron ${reportes.length} reportes`);
+    res.json(reportes);
+  })
+);
+
+app.get(
+  '/api/reportes/usuario/:uid',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { uid } = req.params;
+    if (!isValidId(uid)) throw httpError(400, 'Identificador de usuario no válido.');
+    if (!canAccessUserData(req.auth, uid)) {
+      throw httpError(403, 'No tenés permiso para ver los reportes de otro usuario.');
     }
 
-    // Procesar fotos
-    const fotos = (req.files || []).map(file => ({
-      filename: file.filename,
-      path: `/assets/uploads/${file.filename}`,
-      url: `http://localhost:5001/assets/uploads/${file.filename}`,
-      size: file.size,
-      mimetype: file.mimetype,
-      uploadedAt: new Date().toISOString()
-    }));
-
-    // Crear reporte
-    const reporte = {
-      id: `report_${Date.now()}_${Math.random().toString(36).substring(7)}`,
-      titulo,
-      tipo,
-      descripcion,
-      gravedad: gravedad || 'medio',
-      ubicacion: ubicacion || '',
-      lat: parseFloat(lat) || 0,
-      lng: parseFloat(lng) || 0,
-      uid,
-      fotos,
-      fotosCount: fotos.length,
-      fecha: new Date().toISOString(),
-      estado: 'pendiente',
-      respuestas: 0,
-      megustasCount: 0
-    };
-
-    database.reportes.push(reporte);
-
-    // Incrementar contador de reportes del usuario
-    if (database.usuarios[Object.keys(database.usuarios).find(email => database.usuarios[email].uid === uid)]) {
-      const userEmail = Object.keys(database.usuarios).find(email => database.usuarios[email].uid === uid);
-      database.usuarios[userEmail].reportesCount++;
-    }
-
-    console.log(`✅ Reporte creado: "${titulo}" (${fotos.length} fotos) por usuario ${uid}`);
-
-    res.json({
-      message: 'Reporte creado exitosamente',
-      id: reporte.id,
-      reporte
-    });
-  } catch (error) {
-    console.error('❌ Error al crear reporte:', error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.get('/api/reportes', (req, res) => {
-  try {
-    console.log(`📊 Se obtuvieron ${database.reportes.length} reportes`);
-    res.json(database.reportes);
-  } catch (error) {
-    console.error('❌ Error al obtener reportes:', error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.get('/api/reportes/:id', (req, res) => {
-  try {
-    const reporte = database.reportes.find(r => r.id === req.params.id);
-    if (!reporte) {
-      return res.status(404).json({ error: 'Reporte no encontrado' });
-    }
-    res.json(reporte);
-  } catch (error) {
-    console.error('❌ Error al obtener reporte:', error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.get('/api/reportes/usuario/:uid', (req, res) => {
-  try {
-    const reportesUsuario = database.reportes.filter(r => r.uid === req.params.uid);
-    console.log(`📊 Usuario ${req.params.uid} tiene ${reportesUsuario.length} reportes`);
+    const reportesUsuario = database.reportes.filter((reporte) => reporte.uid === uid);
+    console.log(`📊 Usuario ${uid} tiene ${reportesUsuario.length} reportes`);
     res.json(reportesUsuario);
-  } catch (error) {
-    console.error('❌ Error al obtener reportes del usuario:', error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
+  })
+);
 
-app.put('/api/reportes/:id', (req, res) => {
-  try {
-    const reporte = database.reportes.find(r => r.id === req.params.id);
+app.get(
+  '/api/reportes/:id',
+  asyncHandler(async (req, res) => {
+    const reporte = database.reportes.find((item) => item.id === req.params.id);
     if (!reporte) {
-      return res.status(404).json({ error: 'Reporte no encontrado' });
+      throw httpError(404, 'Reporte no encontrado.');
+    }
+    res.json(toPublicReporte(reporte.id, reporte));
+  })
+);
+
+app.put(
+  '/api/reportes/:id',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const reporte = database.reportes.find((item) => item.id === req.params.id);
+    if (!reporte) {
+      throw httpError(404, 'Reporte no encontrado.');
+    }
+    if (!canAccessUserData(req.auth, reporte.uid)) {
+      throw httpError(403, 'No tenés permiso para modificar este reporte.');
     }
 
-    // Actualizar solo los campos permitidos
-    const { titulo, descripcion, estado, gravedad, tipo } = req.body;
-    const actualizables = { titulo, descripcion, estado, gravedad, tipo };
-    for (const [campo, valor] of Object.entries(actualizables)) {
-      if (valor !== undefined) reporte[campo] = valor;
+    const parsed = validateReportUpdate(req.body);
+    if (!parsed.ok) throw httpError(400, parsed.error);
+
+    for (const [campo, valor] of Object.entries(parsed.updates)) {
+      reporte[campo] = valor;
     }
-    console.log(`✅ Reporte actualizado: ${req.params.id}`);
+    reporte.actualizado = new Date().toISOString();
+    console.log(`✅ Reporte actualizado: ${reporte.id}`);
 
     res.json({ message: 'Reporte actualizado', reporte });
-  } catch (error) {
-    console.error('❌ Error al actualizar reporte:', error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
+  })
+);
 
-app.delete('/api/reportes/:id', (req, res) => {
-  try {
-    const index = database.reportes.findIndex(r => r.id === req.params.id);
+app.delete(
+  '/api/reportes/:id',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const index = database.reportes.findIndex((item) => item.id === req.params.id);
     if (index === -1) {
-      return res.status(404).json({ error: 'Reporte no encontrado' });
+      throw httpError(404, 'Reporte no encontrado.');
+    }
+
+    const reporte = database.reportes[index];
+    if (!canAccessUserData(req.auth, reporte.uid)) {
+      throw httpError(403, 'No tenés permiso para eliminar este reporte.');
     }
 
     const reporteEliminado = database.reportes.splice(index, 1)[0];
-    console.log(`✅ Reporte eliminado: ${req.params.id}`);
+    await removeUploadedFiles(
+      (reporteEliminado.fotos || []).map((foto) => ({
+        path: path.join(uploadsDir, path.basename(String(foto.filename || '')))
+      })),
+      { uploadsDir }
+    );
+    console.log(`✅ Reporte eliminado: ${reporteEliminado.id}`);
 
     res.json({ message: 'Reporte eliminado', reporte: reporteEliminado });
-  } catch (error) {
-    console.error('❌ Error al eliminar reporte:', error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
+  })
+);
 
 // ========== RUTAS DE USUARIOS ==========
 
-app.get('/api/usuarios/:uid', (req, res) => {
-  try {
-    const userEmail = Object.keys(database.usuarios).find(email => database.usuarios[email].uid === req.params.uid);
-    if (!userEmail) {
-      return res.status(404).json({ error: 'Usuario no encontrado' });
-    }
-    res.json(publicUser(database.usuarios[userEmail]));
-  } catch (error) {
-    console.error('❌ Error al obtener usuario:', error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.put('/api/usuarios/:uid', (req, res) => {
-  try {
-    const userEmail = Object.keys(database.usuarios).find(email => database.usuarios[email].uid === req.params.uid);
-    if (!userEmail) {
-      return res.status(404).json({ error: 'Usuario no encontrado' });
+app.get(
+  '/api/usuarios/:uid',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const uid = req.params.uid;
+    if (!isValidId(uid)) throw httpError(400, 'Identificador de usuario no válido.');
+    if (!canAccessUserData(req.auth, uid)) {
+      throw httpError(403, 'No tenés permiso para ver otro perfil.');
     }
 
-    const user = database.usuarios[userEmail];
-    const { nombre, telefono, direccion } = req.body;
-    if (nombre) user.nombre = nombre;
-    if (telefono) user.telefono = telefono;
-    if (direccion) user.direccion = direccion;
+    const user = findUserByUid(uid);
+    if (!user) {
+      throw httpError(404, 'Usuario no encontrado.');
+    }
+    res.json(publicUser(user));
+  })
+);
+
+app.put(
+  '/api/usuarios/:uid',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const uid = req.params.uid;
+    if (!isValidId(uid)) throw httpError(400, 'Identificador de usuario no válido.');
+    if (!canAccessUserData(req.auth, uid)) {
+      throw httpError(403, 'No tenés permiso para modificar otro perfil.');
+    }
+
+    const user = findUserByUid(uid);
+    if (!user) {
+      throw httpError(404, 'Usuario no encontrado.');
+    }
+
+    const parsed = validateProfileUpdate(req.body);
+    if (!parsed.ok) throw httpError(400, parsed.error);
+
+    for (const [campo, valor] of Object.entries(parsed.updates)) {
+      user[campo] = valor;
+    }
     user.updated = new Date().toISOString();
-    console.log(`✅ Usuario actualizado: ${req.params.uid}`);
+    console.log(`✅ Usuario actualizado: ${uid}`);
 
     res.json({ message: 'Usuario actualizado', user: publicUser(user) });
-  } catch (error) {
-    console.error('❌ Error al actualizar usuario:', error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
+  })
+);
 
 // ========== RUTAS DE SALUD ==========
 
@@ -361,31 +472,44 @@ app.get('/api/health', (req, res) => {
   res.json(stats);
 });
 
-app.get('/api/stats', (req, res) => {
-  res.json({
-    usuarios: Object.fromEntries(
-      Object.entries(database.usuarios).map(([email, user]) => [email, publicUser(user)])
-    ),
-    reportes: database.reportes,
-    totalFotos: database.reportes.reduce((acc, r) => acc + r.fotos.length, 0),
-    fotosDir: {
-      path: uploadsDir,
-      exists: fs.existsSync(uploadsDir),
-      files: fs.readdirSync(uploadsDir).length
+// Ruta de diagnóstico: solo en desarrollo/pruebas y con sesión iniciada.
+app.get(
+  '/api/stats',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    if (isProduction()) throw httpError(404, 'Ruta no encontrada.');
+    if (!req.auth.isAdmin) {
+      throw httpError(403, 'No tenés permiso para ver estas estadísticas.');
     }
-  });
-});
+    res.json({
+      usuarios: Object.fromEntries(
+        Object.entries(database.usuarios).map(([email, user]) => [email, publicUser(user)])
+      ),
+      reportes: database.reportes,
+      totalFotos: database.reportes.reduce((acc, r) => acc + r.fotos.length, 0),
+      fotosDir: {
+        path: uploadsDir,
+        exists: fs.existsSync(uploadsDir),
+        files: fs.readdirSync(uploadsDir).length
+      }
+    });
+  })
+);
+
+// Archivos estáticos del frontend (incluye /assets y las páginas legales)
+app.use(staticFileGuard);
+app.use(
+  express.static(frontendDir, {
+    dotfiles: 'deny',
+    index: 'index.html',
+    fallthrough: true
+  })
+);
 
 // ========== MANEJO DE ERRORES ==========
 
-app.use((err, req, res, next) => {
-  console.error('❌ Error global:', err.message);
-  res.status(500).json({ error: err.message });
-});
-
-app.use((req, res) => {
-  res.status(404).json({ error: 'Ruta no encontrada' });
-});
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 // ========== INICIAR SERVIDOR ==========
 

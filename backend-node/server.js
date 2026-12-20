@@ -4,10 +4,46 @@ import dotenv from 'dotenv';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+
+import {
+  ALLOWED_IMAGE_TYPES,
+  SESSION_TOKEN_PREFIX,
+  asyncHandler,
+  buildCorsOptions,
+  canAccessUserData,
+  cleanString,
+  createRateLimiter,
+  createRequireAuth,
+  errorHandler,
+  getSessionSecret,
+  httpError,
+  isAllowedImageMime,
+  isProduction,
+  isValidId,
+  issueSessionToken,
+  makeAuthUser,
+  notFoundHandler,
+  rateLimitKey,
+  removeUploadedFiles,
+  resolveAllowedOrigins,
+  safeImageFilename,
+  securityHeaders,
+  staticFileGuard,
+  toPublicReporte,
+  trustProxySetting,
+  uploadedFilesFromReporte,
+  validateLogin,
+  validateProfileUpdate,
+  validateRegistration,
+  validateReportCreate,
+  validateReportUpdate,
+  validateUploadedImages,
+  verifySessionToken
+} from './security.js';
 
 dotenv.config();
 
@@ -16,23 +52,30 @@ initializeApp();
 const db = getFirestore();
 const auth = getAuth();
 
+// Falla temprano en producción si falta SESSION_SECRET (en dev avisa y usa uno efímero).
+getSessionSecret();
+
 const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY;
 
 async function verifyFirebasePassword(email, password) {
   if (!FIREBASE_API_KEY) {
-    const error = new Error('FIREBASE_API_KEY no configurada: no se puede validar la contraseña');
-    error.status = 503;
-    throw error;
+    throw httpError(503, 'El inicio de sesión no está disponible en este momento.');
   }
 
-  const response = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_API_KEY}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, returnSecureToken: false })
-    }
-  );
+  let response;
+  try {
+    response = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(FIREBASE_API_KEY)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, returnSecureToken: false })
+      }
+    );
+  } catch (error) {
+    console.error('❌ Error de red validando credenciales:', error.message);
+    throw httpError(503, 'No se pudo validar el inicio de sesión. Intentá de nuevo.');
+  }
 
   if (!response.ok) return null;
 
@@ -48,64 +91,130 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+app.disable('x-powered-by');
+app.set('trust proxy', trustProxySetting());
+
 // Crear carpeta de uploads si no existe
 const uploadsDir = path.join(__dirname, '../front-end/assets/uploads');
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
+const frontendDir = path.join(__dirname, '../front-end');
 
-// Configurar almacenamiento de multer
+// Configurar almacenamiento de multer (nombre generado por el servidor)
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     cb(null, uploadsDir);
   },
   filename: (req, file, cb) => {
-    const uniqueName = Date.now() + '-' + Math.random().toString(36).substring(7) + path.extname(file.originalname);
-    cb(null, uniqueName);
+    const safeName = safeImageFilename(file.mimetype);
+    if (!safeName) return cb(httpError(400, 'Solo se permiten imágenes (JPEG, PNG, WebP o GIF).'));
+    cb(null, safeName);
   }
 });
 
 const upload = multer({
   storage,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB máximo
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB máximo por foto
+    files: 5, // máximo 5 fotos por reporte
+    fields: 20,
+    fieldSize: 10 * 1024,
+    fieldNameSize: 50,
+    parts: 30
+  },
   fileFilter: (req, file, cb) => {
-    const allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    if (allowedMimes.includes(file.mimetype)) {
-      cb(null, true);
-    } else {
-      cb(new Error('Solo se permiten imágenes (JPEG, PNG, WebP, GIF)'));
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const allowedExts = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
+    if (!isAllowedImageMime(file.mimetype)) {
+      return cb(httpError(400, 'Solo se permiten imágenes (JPEG, PNG, WebP o GIF).'));
     }
+    if (ext && !allowedExts.includes(ext)) {
+      return cb(httpError(400, 'La extensión del archivo no es una imagen permitida.'));
+    }
+    cb(null, true);
   }
 });
 
-// Middleware
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use(express.static(path.join(__dirname, '../front-end')));
+// Middleware de seguridad global (aplica a estáticos y API)
+app.use(securityHeaders);
+app.use(cors(buildCorsOptions()));
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: false, limit: '64kb' }));
+app.use(staticFileGuard);
+app.use(
+  express.static(frontendDir, {
+    dotfiles: 'deny',
+    index: 'index.html',
+    fallthrough: true
+  })
+);
+
+// Rate limiting básico en memoria (login por IP+email e IP sola, registro y upload por IP)
+const loginIpLimiter = createRateLimiter({
+  limit: 50,
+  windowMs: 15 * 60 * 1000,
+  message: 'Demasiados intentos de inicio de sesión desde esta conexión. Probá más tarde.',
+  keyGenerator: rateLimitKey('login-ip')
+});
+const loginLimiter = createRateLimiter({
+  limit: 10,
+  windowMs: 15 * 60 * 1000,
+  message: 'Demasiados intentos de inicio de sesión. Intentá de nuevo en unos minutos.',
+  keyGenerator: (req) =>
+    `${rateLimitKey('login')(req)}|${cleanString(req.body?.email, 254).toLowerCase()}`
+});
+const registerLimiter = createRateLimiter({
+  limit: 10,
+  windowMs: 60 * 60 * 1000,
+  message: 'Demasiadas cuentas creadas desde esta conexión. Probá más tarde.',
+  keyGenerator: rateLimitKey('register')
+});
+const reportLimiter = createRateLimiter({
+  limit: 30,
+  windowMs: 60 * 60 * 1000,
+  message: 'Demasiados reportes enviados desde esta conexión. Probá más tarde.',
+  keyGenerator: rateLimitKey('report')
+});
+
+// Autenticación: acepta token de sesión propio o Firebase ID token.
+const requireAuth = createRequireAuth(async (token) => {
+  if (token.startsWith(`${SESSION_TOKEN_PREFIX}.`)) {
+    const session = verifySessionToken(token);
+    if (!session) return null;
+    return makeAuthUser(session.uid);
+  }
+  const decoded = await auth.verifyIdToken(token);
+  return makeAuthUser(decoded.uid, { admin: decoded.admin === true });
+});
 
 // Rutas de Autenticación
-app.post('/api/auth/register', async (req, res) => {
-  try {
-    const { email, password, nombre, telefono } = req.body;
-    
-    // Validaciones
-    if (!email || !password || !nombre) {
-      return res.status(400).json({ error: 'Email, contraseña y nombre son obligatorios' });
+app.post(
+  '/api/auth/register',
+  registerLimiter,
+  asyncHandler(async (req, res) => {
+    const parsed = validateRegistration(req.body);
+    if (!parsed.ok) throw httpError(400, parsed.error);
+    const { email, password, nombre, telefono } = parsed.value;
+
+    let userRecord;
+    try {
+      userRecord = await auth.createUser({ email, password, displayName: nombre });
+    } catch (error) {
+      if (
+        error?.code === 'auth/email-already-exists' ||
+        error?.code === 'auth/invalid-email' ||
+        error?.code === 'auth/weak-password'
+      ) {
+        console.error('❌ Registro rechazado:', error.code);
+        throw httpError(
+          400,
+          'No se pudo completar el registro. Revisá los datos o iniciá sesión si ya tenés cuenta.'
+        );
+      }
+      throw error;
     }
 
-    if (password.length < 8) {
-      return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres' });
-    }
-    
-    // Crear usuario en Firebase Auth
-    const userRecord = await auth.createUser({
-      email,
-      password,
-      displayName: nombre
-    });
-
-    // Guardar datos adicionales en Firestore
     await db.collection('usuarios').doc(userRecord.uid).set({
       uid: userRecord.uid,
       email,
@@ -116,359 +225,378 @@ app.post('/api/auth/register', async (req, res) => {
       reportesCount: 0
     });
 
-    console.log(`✅ Usuario creado: ${email} (UID: ${userRecord.uid})`);
+    const session = issueSessionToken(userRecord.uid);
+    console.log(`✅ Usuario creado (UID: ${userRecord.uid})`);
 
-    res.status(201).json({ 
+    res.status(201).json({
       message: 'Usuario registrado exitosamente',
       uid: userRecord.uid,
+      token: session.token,
+      expiresIn: session.expiresIn,
       user: {
         uid: userRecord.uid,
         email,
         nombre
       }
     });
-  } catch (error) {
-    console.error('❌ Error en registro:', error.message);
-    res.status(400).json({ error: error.message });
-  }
-});
+  })
+);
 
-app.post('/api/auth/login', async (req, res) => {
-  try {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email y contraseña son obligatorios' });
-    }
+app.post(
+  '/api/auth/login',
+  loginIpLimiter,
+  loginLimiter,
+  asyncHandler(async (req, res) => {
+    const parsed = validateLogin(req.body);
+    if (!parsed.ok) throw httpError(400, parsed.error);
+    const { email, password } = parsed.value;
 
     // Validar credenciales contra Firebase Auth
     const verifiedUid = await verifyFirebasePassword(email, password);
     if (!verifiedUid) {
-      return res.status(401).json({ error: 'Usuario o contraseña incorrectos' });
+      throw httpError(401, 'Usuario o contraseña incorrectos.');
     }
 
-    // Buscar perfil en Firestore
-    const userSnapshot = await db.collection('usuarios')
-      .where('email', '==', email)
-      .limit(1)
-      .get();
-
-    if (userSnapshot.empty) {
-      return res.status(401).json({ error: 'Usuario o contraseña incorrectos' });
+    // Buscar perfil en Firestore (primero por UID, que es el id del documento)
+    let userData = null;
+    const directDoc = await db.collection('usuarios').doc(verifiedUid).get();
+    if (directDoc.exists) {
+      userData = directDoc.data();
+    } else {
+      const userSnapshot = await db
+        .collection('usuarios')
+        .where('email', '==', email)
+        .limit(1)
+        .get();
+      if (!userSnapshot.empty) userData = userSnapshot.docs[0].data();
     }
 
-    const userData = userSnapshot.docs[0].data();
+    if (!userData) {
+      throw httpError(401, 'Usuario o contraseña incorrectos.');
+    }
 
-    console.log(`✅ Login exitoso para: ${email}`);
+    const uid = userData.uid || verifiedUid;
+    const session = issueSessionToken(uid);
+
+    console.log(`✅ Login exitoso (UID: ${uid})`);
 
     res.json({
       message: 'Login exitoso',
-      uid: userData.uid || verifiedUid,
+      uid,
+      token: session.token,
+      expiresIn: session.expiresIn,
       user: {
-        uid: userData.uid || verifiedUid,
+        uid,
         email: userData.email,
         nombre: userData.nombre,
         telefono: userData.telefono || ''
       }
     });
-  } catch (error) {
-    console.error('❌ Error en login:', error.message);
-    res.status(error.status || 500).json({ error: error.message });
-  }
-});
+  })
+);
 
 // Rutas de Reportes
-app.get('/api/reportes', async (req, res) => {
-  try {
-    const reportesSnapshot = await db.collection('reportes')
-      .orderBy('fecha', 'desc')
-      .get();
-
-    const reportes = [];
-    reportesSnapshot.forEach(doc => {
-      reportes.push({ 
-        id: doc.id, 
-        ...doc.data(),
-        fecha: doc.data().fecha // ISO string
-      });
-    });
-
-    console.log(`📊 Se obtuvieron ${reportes.length} reportes`);
+app.get(
+  '/api/reportes',
+  asyncHandler(async (req, res) => {
+    const reportesSnapshot = await db.collection('reportes').orderBy('fecha', 'desc').get();
+    const reportes = reportesSnapshot.docs.map((doc) => toPublicReporte(doc.id, doc.data()));
     res.json(reportes);
-  } catch (error) {
-    console.error('❌ Error obteniendo reportes:', error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
+  })
+);
 
-// Obtener reportes por usuario
-app.get('/api/reportes/usuario/:uid', async (req, res) => {
-  try {
+// Obtener reportes por usuario (solo el propio usuario o un admin)
+app.get(
+  '/api/reportes/usuario/:uid',
+  requireAuth,
+  asyncHandler(async (req, res) => {
     const { uid } = req.params;
-    
-    const reportesSnapshot = await db.collection('reportes')
+    if (!isValidId(uid)) throw httpError(400, 'Identificador de usuario no válido.');
+    if (!canAccessUserData(req.auth, uid)) {
+      throw httpError(403, 'No tenés permiso para ver los reportes de otro usuario.');
+    }
+
+    const reportesSnapshot = await db
+      .collection('reportes')
       .where('uid', '==', uid)
       .orderBy('fecha', 'desc')
       .get();
 
-    const reportes = [];
-    reportesSnapshot.forEach(doc => {
-      reportes.push({ 
-        id: doc.id, 
-        ...doc.data()
+    res.json(reportesSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })));
+  })
+);
+
+app.post(
+  '/api/reportes',
+  reportLimiter,
+  requireAuth,
+  upload.array('fotos', 5),
+  asyncHandler(async (req, res) => {
+    const files = Array.isArray(req.files) ? req.files : [];
+
+    try {
+      const parsed = validateReportCreate(req.body);
+      if (!parsed.ok) throw httpError(400, parsed.error);
+
+      const imageCheck = await validateUploadedImages(files, { uploadsDir });
+      if (!imageCheck.ok) throw httpError(400, imageCheck.error);
+
+      const { titulo, descripcion, ubicacion, lat, lng, tipo, gravedad } = parsed.value;
+      const uid = req.auth.uid;
+      const publicBase = cleanString(process.env.PUBLIC_BASE_URL, 200).replace(/\/+$/, '');
+
+      const fotos = files.map((file) => {
+        const relativePath = `/assets/uploads/${file.filename}`;
+        return {
+          filename: file.filename,
+          path: relativePath,
+          url: publicBase ? `${publicBase}${relativePath}` : relativePath,
+          size: file.size,
+          mimetype: file.mimetype,
+          uploadedAt: new Date().toISOString()
+        };
       });
-    });
 
-    console.log(`📊 Usuario ${uid} tiene ${reportes.length} reportes`);
-    res.json(reportes);
-  } catch (error) {
-    console.error('❌ Error obteniendo reportes del usuario:', error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.post('/api/reportes', upload.array('fotos', 5), async (req, res) => {
-  try {
-    const { titulo, descripcion, ubicacion, lat, lng, tipo, gravedad, uid } = req.body;
-
-    // Validar campos requeridos
-    if (!titulo || !descripcion || !ubicacion || !lat || !lng) {
-      return res.status(400).json({ 
-        error: 'Campos requeridos: titulo, descripcion, ubicacion, lat, lng' 
-      });
-    }
-
-    if (!uid || uid === 'anonimo') {
-      return res.status(400).json({ 
-        error: 'Debes estar autenticado para crear un reporte' 
-      });
-    }
-
-    // Procesar fotos subidas
-    const fotos = req.files ? req.files.map(file => {
-      console.log(`📸 Foto procesada: ${file.filename} (${(file.size / 1024 / 1024).toFixed(2)}MB)`);
-      return {
-        filename: file.filename,
-        path: `/assets/uploads/${file.filename}`,
-        url: `http://localhost:5000/assets/uploads/${file.filename}`,
-        size: file.size,
-        mimetype: file.mimetype,
-        uploadedAt: new Date().toISOString()
+      const nuevoReporte = {
+        titulo,
+        tipo,
+        descripcion,
+        gravedad,
+        ubicacion,
+        lat,
+        lng,
+        uid,
+        fotos,
+        fotosCount: fotos.length,
+        fecha: new Date().toISOString(),
+        estado: 'pendiente',
+        respuestas: 0,
+        megustasCount: 0
       };
-    }) : [];
 
-    const nuevoReporte = {
-      titulo,
-      tipo: tipo || 'general',
-      descripcion,
-      gravedad: gravedad || 'leve',
-      ubicacion,
-      lat: parseFloat(lat),
-      lng: parseFloat(lng),
-      uid,
-      fotos,
-      fotosCount: fotos.length,
-      fecha: new Date().toISOString(),
-      estado: 'pendiente',
-      respuestas: 0,
-      megustasCount: 0
-    };
+      // Guardar en Firestore
+      const docRef = await db.collection('reportes').add(nuevoReporte);
 
-    // Guardar en Firestore
-    const docRef = await db.collection('reportes').add(nuevoReporte);
-
-    // Actualizar contador de reportes del usuario
-    await db.collection('usuarios').doc(uid).update({
-      reportesCount: FieldValue.increment(1),
-      ultimoReporte: new Date().toISOString()
-    });
-
-    console.log(`✅ Reporte creado: ${titulo} (ID: ${docRef.id}) por usuario ${uid}`);
-    console.log(`   - Fotos: ${fotos.length}`);
-    console.log(`   - Ubicación: ${ubicacion}`);
-    console.log(`   - Gravedad: ${gravedad}`);
-
-    res.status(201).json({ 
-      message: 'Reporte creado exitosamente',
-      id: docRef.id,
-      reporte: {
-        ...nuevoReporte,
-        id: docRef.id
+      // Actualizar contador de reportes del usuario (no bloquea la creación)
+      try {
+        await db.collection('usuarios').doc(uid).update({
+          reportesCount: FieldValue.increment(1),
+          ultimoReporte: new Date().toISOString()
+        });
+      } catch (error) {
+        console.warn('⚠️ No se pudo actualizar el contador de reportes:', error.message);
       }
-    });
-  } catch (error) {
-    console.error('❌ Error creando reporte:', error.message);
-    res.status(400).json({ error: error.message });
-  }
-});
 
-app.get('/api/reportes/:id', async (req, res) => {
-  try {
-    const doc = await db.collection('reportes').doc(req.params.id).get();
-    
+      console.log(`✅ Reporte creado (ID: ${docRef.id}) por usuario ${uid}`);
+
+      res.status(201).json({
+        message: 'Reporte creado exitosamente',
+        id: docRef.id,
+        reporte: {
+          ...nuevoReporte,
+          id: docRef.id
+        }
+      });
+    } catch (error) {
+      // Si algo falla después de subir fotos, no dejamos archivos huérfanos.
+      await removeUploadedFiles(files, { uploadsDir });
+      throw error;
+    }
+  })
+);
+
+app.get(
+  '/api/reportes/:id',
+  asyncHandler(async (req, res) => {
+    const { id } = req.params;
+    if (!isValidId(id)) throw httpError(400, 'Identificador no válido.');
+
+    const doc = await db.collection('reportes').doc(id).get();
     if (!doc.exists) {
-      return res.status(404).json({ error: 'Reporte no encontrado' });
+      throw httpError(404, 'Reporte no encontrado.');
     }
 
-    console.log(`📋 Reporte obtenido: ${req.params.id}`);
-    res.json({ id: doc.id, ...doc.data() });
-  } catch (error) {
-    console.error('❌ Error obteniendo reporte:', error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
+    res.json(toPublicReporte(doc.id, doc.data()));
+  })
+);
 
-app.put('/api/reportes/:id', async (req, res) => {
-  try {
-    const { titulo, descripcion, estado, gravedad } = req.body;
+app.put(
+  '/api/reportes/:id',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { id } = req.params;
+    if (!isValidId(id)) throw httpError(400, 'Identificador no válido.');
+
+    const docRef = db.collection('reportes').doc(id);
+    const doc = await docRef.get();
+    if (!doc.exists) {
+      throw httpError(404, 'Reporte no encontrado.');
+    }
+    if (!canAccessUserData(req.auth, doc.data()?.uid)) {
+      throw httpError(403, 'No tenés permiso para modificar este reporte.');
+    }
+
+    const parsed = validateReportUpdate(req.body);
+    if (!parsed.ok) throw httpError(400, parsed.error);
 
     const updateData = {
+      ...parsed.updates,
       actualizado: new Date().toISOString()
     };
 
-    if (titulo) updateData.titulo = titulo;
-    if (descripcion) updateData.descripcion = descripcion;
-    if (estado) updateData.estado = estado;
-    if (gravedad) updateData.gravedad = gravedad;
+    await docRef.update(updateData);
 
-    await db.collection('reportes').doc(req.params.id).update(updateData);
-
-    console.log(`✅ Reporte actualizado: ${req.params.id}`);
-    res.json({ 
+    console.log(`✅ Reporte actualizado: ${id}`);
+    res.json({
       message: 'Reporte actualizado exitosamente',
-      id: req.params.id,
+      id,
       updates: updateData
     });
-  } catch (error) {
-    console.error('❌ Error actualizando reporte:', error.message);
-    res.status(400).json({ error: error.message });
-  }
-});
+  })
+);
 
-app.delete('/api/reportes/:id', async (req, res) => {
-  try {
-    await db.collection('reportes').doc(req.params.id).delete();
-    console.log(`🗑️  Reporte eliminado: ${req.params.id}`);
-    res.json({ message: 'Reporte eliminado exitosamente' });
-  } catch (error) {
-    console.error('❌ Error eliminando reporte:', error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
+app.delete(
+  '/api/reportes/:id',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { id } = req.params;
+    if (!isValidId(id)) throw httpError(400, 'Identificador no válido.');
 
-// Rutas de Usuarios
-app.get('/api/usuarios/:uid', async (req, res) => {
-  try {
-    const { uid } = req.params;
-    const doc = await db.collection('usuarios').doc(uid).get();
-    
+    const docRef = db.collection('reportes').doc(id);
+    const doc = await docRef.get();
     if (!doc.exists) {
-      return res.status(404).json({ error: 'Usuario no encontrado' });
+      throw httpError(404, 'Reporte no encontrado.');
+    }
+    const data = doc.data();
+    if (!canAccessUserData(req.auth, data?.uid)) {
+      throw httpError(403, 'No tenés permiso para eliminar este reporte.');
     }
 
-    const userData = doc.data();
-    console.log(`👤 Perfil obtenido: ${userData.email}`);
-    
-    res.json({ 
-      id: doc.id, 
-      ...userData 
-    });
-  } catch (error) {
-    console.error('❌ Error obteniendo usuario:', error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
+    await docRef.delete();
 
-app.put('/api/usuarios/:uid', async (req, res) => {
-  try {
+    // Limpiar fotos asociadas (solo dentro de uploadsDir)
+    await removeUploadedFiles(uploadedFilesFromReporte(data?.fotos, uploadsDir), { uploadsDir });
+
+    console.log(`🗑️  Reporte eliminado: ${id}`);
+    res.json({ message: 'Reporte eliminado exitosamente' });
+  })
+);
+
+// Rutas de Usuarios (solo el propio usuario o un admin)
+app.get(
+  '/api/usuarios/:uid',
+  requireAuth,
+  asyncHandler(async (req, res) => {
     const { uid } = req.params;
-    const { nombre, telefono, direccion } = req.body;
+    if (!isValidId(uid)) throw httpError(400, 'Identificador de usuario no válido.');
+    if (!canAccessUserData(req.auth, uid)) {
+      throw httpError(403, 'No tenés permiso para ver otro perfil.');
+    }
+
+    const doc = await db.collection('usuarios').doc(uid).get();
+    if (!doc.exists) {
+      throw httpError(404, 'Usuario no encontrado.');
+    }
+
+    res.json({ id: doc.id, ...doc.data() });
+  })
+);
+
+app.put(
+  '/api/usuarios/:uid',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { uid } = req.params;
+    if (!isValidId(uid)) throw httpError(400, 'Identificador de usuario no válido.');
+    if (!canAccessUserData(req.auth, uid)) {
+      throw httpError(403, 'No tenés permiso para modificar otro perfil.');
+    }
+
+    const parsed = validateProfileUpdate(req.body);
+    if (!parsed.ok) throw httpError(400, parsed.error);
 
     const updateData = {
+      ...parsed.updates,
       updated: new Date().toISOString()
     };
-
-    if (nombre) updateData.nombre = nombre;
-    if (telefono) updateData.telefono = telefono;
-    if (direccion) updateData.direccion = direccion;
 
     await db.collection('usuarios').doc(uid).update(updateData);
 
     console.log(`✅ Perfil actualizado: ${uid}`);
-    res.json({ 
+    res.json({
       message: 'Perfil actualizado exitosamente',
       uid,
       updates: updateData
     });
-  } catch (error) {
-    console.error('❌ Error actualizando usuario:', error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
+  })
+);
 
-// Ruta de prueba
+// Ruta de salud (sin datos sensibles)
 app.get('/api/health', (req, res) => {
-  res.json({ 
+  res.json({
     status: 'API funcionando correctamente ✅',
     timestamp: new Date().toISOString(),
     uptime: process.uptime()
   });
 });
 
-// Manejo de errores global
-app.use((err, req, res, next) => {
-  console.error('❌ Error no capturado:', err.message);
-  res.status(500).json({ 
-    error: 'Error del servidor',
-    message: err.message 
-  });
-});
-
-// Ruta 404
-app.use((req, res) => {
-  res.status(404).json({ error: 'Ruta no encontrada' });
-});
+// 404 y manejo de errores global (sin stack ni secretos)
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 // Iniciar servidor
-app.listen(PORT, () => {
-  console.log('');
-  console.log('╔════════════════════════════════════════════════════════════════╗');
-  console.log('║           🌊 AGUA VIDA - BACKEND INICIADO EXITOSAMENTE         ║');
-  console.log('╚════════════════════════════════════════════════════════════════╝');
-  console.log('');
-  console.log(`🚀 Servidor ejecutándose en http://localhost:${PORT}`);
-  console.log('');
-  console.log('📊 ENDPOINTS DISPONIBLES:');
-  console.log('');
-  console.log('  🔐 AUTENTICACIÓN:');
-  console.log('    - POST   /api/auth/register      → Registrar usuario');
-  console.log('    - POST   /api/auth/login         → Iniciar sesión');
-  console.log('');
-  console.log('  📝 REPORTES:');
-  console.log('    - GET    /api/reportes           → Obtener todos los reportes');
-  console.log('    - GET    /api/reportes/:id       → Obtener reporte específico');
-  console.log('    - POST   /api/reportes           → Crear reporte (con fotos)');
-  console.log('    - PUT    /api/reportes/:id       → Actualizar reporte');
-  console.log('    - DELETE /api/reportes/:id       → Eliminar reporte');
-  console.log('    - GET    /api/reportes/usuario/:uid → Reportes del usuario');
-  console.log('');
-  console.log('  👤 USUARIOS:');
-  console.log('    - GET    /api/usuarios/:uid      → Obtener perfil');
-  console.log('    - PUT    /api/usuarios/:uid      → Actualizar perfil');
-  console.log('');
-  console.log('  💚 SERVIDOR:');
-  console.log('    - GET    /api/health             → Verificar estado del servidor');
-  console.log('');
-  console.log('📸 ALMACENAMIENTO:');
-  console.log('    - Fotos guardadas en: /front-end/assets/uploads/');
-  console.log('    - Max fotos por reporte: 5');
-  console.log('    - Max tamaño de archivo: 5MB');
-  console.log('');
-  console.log('🗄️  BASE DE DATOS:');
-  console.log('    - Colecciones: usuarios, reportes');
-  console.log('    - Storage: Firebase Firestore');
-  console.log('    - Auth: Firebase Authentication');
-  console.log('');
-  console.log('═══════════════════════════════════════════════════════════════════');
-  console.log('');
-});
+const isMainModule = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isMainModule) {
+  app.listen(PORT, () => {
+    console.log('');
+    console.log('╔════════════════════════════════════════════════════════════════╗');
+    console.log('║           🌊 AGUA VIDA - BACKEND INICIADO EXITOSAMENTE         ║');
+    console.log('╚════════════════════════════════════════════════════════════════╝');
+    console.log('');
+    console.log(`🚀 Servidor ejecutándose en http://localhost:${PORT}`);
+    console.log(`🔒 Entorno: ${isProduction() ? 'producción' : 'desarrollo'}`);
+    console.log(
+      `🌐 Orígenes CORS permitidos: ${
+        resolveAllowedOrigins().length > 0 ? resolveAllowedOrigins().join(', ') : 'solo mismo origen'
+      }`
+    );
+    console.log('');
+    console.log('📊 ENDPOINTS DISPONIBLES:');
+    console.log('');
+    console.log('  🔐 AUTENTICACIÓN:');
+    console.log('    - POST   /api/auth/register      → Registrar usuario');
+    console.log('    - POST   /api/auth/login         → Iniciar sesión');
+    console.log('');
+    console.log('  📝 REPORTES:');
+    console.log('    - GET    /api/reportes           → Obtener todos los reportes (público)');
+    console.log('    - GET    /api/reportes/:id       → Obtener reporte específico (público)');
+    console.log('    - POST   /api/reportes           → Crear reporte (requiere sesión)');
+    console.log('    - PUT    /api/reportes/:id       → Actualizar reporte propio (requiere sesión)');
+    console.log('    - DELETE /api/reportes/:id       → Eliminar reporte propio (requiere sesión)');
+    console.log('    - GET    /api/reportes/usuario/:uid → Reportes propios (requiere sesión)');
+    console.log('');
+    console.log('  👤 USUARIOS:');
+    console.log('    - GET    /api/usuarios/:uid      → Obtener perfil propio (requiere sesión)');
+    console.log('    - PUT    /api/usuarios/:uid      → Actualizar perfil propio (requiere sesión)');
+    console.log('');
+    console.log('  💚 SERVIDOR:');
+    console.log('    - GET    /api/health             → Verificar estado del servidor');
+    console.log('');
+    console.log('📸 ALMACENAMIENTO:');
+    console.log('    - Fotos guardadas en: /front-end/assets/uploads/');
+    console.log('    - Max fotos por reporte: 5');
+    console.log('    - Max tamaño de archivo: 5MB');
+    console.log('    - Tipos permitidos: ' + Object.keys(ALLOWED_IMAGE_TYPES).join(', '));
+    console.log('');
+    console.log('🗄️  BASE DE DATOS:');
+    console.log('    - Colecciones: usuarios, reportes');
+    console.log('    - Storage: Firebase Firestore');
+    console.log('    - Auth: Firebase Authentication');
+    console.log('');
+    console.log('═══════════════════════════════════════════════════════════════════');
+    console.log('');
+  });
+}
+
+export default app;

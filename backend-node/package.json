@@ -6,9 +6,9 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "start:test": "node server-test.js",
+    "start:test": "NODE_ENV=development node server-test.js",
     "dev": "node --watch server.js",
-    "test": "node --test test/api.test.js"
+    "test": "NODE_ENV=test node --test test/api.test.js"
   },
   "keywords": ["agua", "vida", "reportes", "mapas"],
   "author": "",
