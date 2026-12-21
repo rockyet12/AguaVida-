@@ -3,9 +3,10 @@
 // ==========================================
 
 const API_BASE = window.AGUAVIDA_CONFIG.API_BASE_URL;
+let alertTimer = null;
 
 // ============================================
-// LOGIN
+// LOGIN / REGISTRO
 // ============================================
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -20,6 +21,27 @@ document.addEventListener('DOMContentLoaded', () => {
     registerForm.addEventListener('submit', handleRegister);
   }
 
+  // Aviso de sesión activa en login/registro
+  const sessionNotice = document.getElementById('sessionNotice');
+  if (sessionNotice && isLoggedIn()) {
+    sessionNotice.classList.remove('d-none');
+    sessionNotice.textContent = 'Ya tenés una sesión iniciada. ';
+    const link = document.createElement('a');
+    link.href = '/home.html';
+    link.className = 'alert-link';
+    link.textContent = 'Ir al tablero';
+    sessionNotice.appendChild(link);
+  }
+
+  // En la portada, si ya hay sesión, cambiamos el acceso al tablero
+  const navLoginLink = document.getElementById('navLoginLink');
+  const navRegisterLink = document.getElementById('navRegisterLink');
+  if (navLoginLink && isLoggedIn()) {
+    navLoginLink.textContent = 'Ir al tablero';
+    navLoginLink.setAttribute('href', '/home.html');
+    if (navRegisterLink) navRegisterLink.classList.add('d-none');
+  }
+
   // Cerrar sesión (reemplaza los antiguos onclick inline, bloqueados por CSP)
   document.querySelectorAll('[data-logout]').forEach((element) => {
     element.addEventListener('click', (event) => {
@@ -29,14 +51,6 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         window.location.href = '/login.html';
       }
-    });
-  });
-
-  // Navegación declarativa para tarjetas/atajos
-  document.querySelectorAll('[data-href]').forEach((element) => {
-    element.addEventListener('click', () => {
-      const target = element.getAttribute('data-href');
-      if (target) window.location.href = target;
     });
   });
 });
@@ -49,12 +63,12 @@ async function handleLogin(e) {
 
   // Validación básica
   if (!email || !password) {
-    showAlert('alert-danger', 'Por favor completa todos los campos');
+    showAlert('alert-danger', 'Completá todos los campos para iniciar sesión.');
     return;
   }
 
   if (!isValidEmail(email)) {
-    showAlert('alert-danger', 'Por favor ingresa un email válido');
+    showAlert('alert-danger', 'Ingresá un correo electrónico válido.');
     return;
   }
 
@@ -73,25 +87,28 @@ async function handleLogin(e) {
     }
 
     if (response.ok) {
-      // Guardar datos de sesión en localStorage (token firmado por el backend)
-      localStorage.setItem('userUID', data.uid || '');
-      localStorage.setItem('userEmail', email);
-      localStorage.setItem('userName', (data.user && data.user.nombre) || email);
-      if (data.token) {
-        localStorage.setItem('userToken', data.token);
-      }
+      const remember = Boolean(document.getElementById('remember')?.checked);
+      writeSessionValues(
+        {
+          userUID: data.uid || '',
+          userEmail: email,
+          userName: (data.user && data.user.nombre) || email,
+          userToken: data.token || ''
+        },
+        remember
+      );
 
-      showAlert('alert-success', '✅ Login exitoso. Redirigiendo...');
+      showAlert('alert-success', 'Sesión iniciada. Redirigiendo al tablero...');
 
       setTimeout(() => {
         window.location.href = '/home.html';
       }, 1500);
     } else {
-      showAlert('alert-danger', data.error || 'Error: Usuario o contraseña incorrectos');
+      showAlert('alert-danger', data.error || 'No pudimos iniciar sesión. Revisá tu correo y contraseña.');
     }
   } catch (error) {
     console.error('Error:', error);
-    showAlert('alert-danger', 'Error de conexión. Verifica que el backend esté activo.');
+    showAlert('alert-danger', 'No pudimos conectar con el servicio. Probá de nuevo en unos minutos.');
   }
 }
 
@@ -107,32 +124,32 @@ async function handleRegister(e) {
 
   // Validaciones
   if (!nombre || !email || !password || !confirmPassword) {
-    showAlert('alert-danger', '⚠️ Por favor completa los campos requeridos');
+    showAlert('alert-danger', 'Completá todos los campos obligatorios.');
     return;
   }
 
   if (nombre.length < 3) {
-    showAlert('alert-danger', 'El nombre debe tener al menos 3 caracteres');
+    showAlert('alert-danger', 'El nombre debe tener al menos 3 caracteres.');
     return;
   }
 
   if (!isValidEmail(email)) {
-    showAlert('alert-danger', 'Por favor ingresa un email válido');
+    showAlert('alert-danger', 'Ingresá un correo electrónico válido.');
     return;
   }
 
   if (password.length < 8) {
-    showAlert('alert-danger', 'La contraseña debe tener al menos 8 caracteres');
+    showAlert('alert-danger', 'La contraseña debe tener al menos 8 caracteres.');
     return;
   }
 
   if (password !== confirmPassword) {
-    showAlert('alert-danger', 'Las contraseñas no coinciden');
+    showAlert('alert-danger', 'Las contraseñas no coinciden.');
     return;
   }
 
   if (!terms) {
-    showAlert('alert-danger', 'Debes aceptar los términos y condiciones');
+    showAlert('alert-danger', 'Tenés que aceptar los términos y condiciones para crear la cuenta.');
     return;
   }
 
@@ -156,17 +173,17 @@ async function handleRegister(e) {
     }
 
     if (response.ok) {
-      showAlert('alert-success', '✅ Registro exitoso. Redirigiendo a login...');
+      showAlert('alert-success', 'Cuenta creada. Redirigiendo al inicio de sesión...');
 
       setTimeout(() => {
         window.location.href = '/login.html';
       }, 2000);
     } else {
-      showAlert('alert-danger', data.error || 'Error al registrar el usuario');
+      showAlert('alert-danger', data.error || 'No pudimos crear la cuenta. Revisá los datos e intentá de nuevo.');
     }
   } catch (error) {
     console.error('Error:', error);
-    showAlert('alert-danger', 'Error de conexión. Verifica que el backend esté activo.');
+    showAlert('alert-danger', 'No pudimos conectar con el servicio. Probá de nuevo en unos minutos.');
   }
 }
 
@@ -185,22 +202,28 @@ function showAlert(type, message) {
 
   if (!alertDiv || !alertText) return;
 
+  if (alertTimer) clearTimeout(alertTimer);
   alertDiv.className = `alert ${type} alert-dismissible fade show`;
   alertText.textContent = message;
   alertDiv.style.display = 'block';
 
-  // Auto-descartar después de 5 segundos
-  setTimeout(() => {
+  // Auto-descartar después de 8 segundos
+  alertTimer = setTimeout(() => {
     alertDiv.style.display = 'none';
-  }, 5000);
+  }, 8000);
 }
 
 // ============================================
 // PROTEGER PÁGINAS
 // ============================================
 
+function readAuthValue(key) {
+  if (typeof readSessionValue === 'function') return readSessionValue(key);
+  return sessionStorage.getItem(key) ?? localStorage.getItem(key);
+}
+
 function requireLogin() {
-  const userUID = localStorage.getItem('userUID');
+  const userUID = readAuthValue('userUID');
   if (!userUID) {
     window.location.href = '/login.html';
     return false;
@@ -209,9 +232,14 @@ function requireLogin() {
 }
 
 function logout() {
-  ['userUID', 'userEmail', 'userName', 'userToken'].forEach((key) => {
-    localStorage.removeItem(key);
-  });
+  if (typeof clearSession === 'function') {
+    clearSession();
+  } else {
+    ['userUID', 'userEmail', 'userName', 'userToken'].forEach((key) => {
+      localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
+    });
+  }
   window.location.href = '/';
 }
 
@@ -221,12 +249,12 @@ function logout() {
 
 function getCurrentUser() {
   return {
-    uid: localStorage.getItem('userUID'),
-    email: localStorage.getItem('userEmail'),
-    nombre: localStorage.getItem('userName')
+    uid: readAuthValue('userUID'),
+    email: readAuthValue('userEmail'),
+    nombre: readAuthValue('userName')
   };
 }
 
 function isLoggedIn() {
-  return !!localStorage.getItem('userUID');
+  return Boolean(readAuthValue('userUID'));
 }

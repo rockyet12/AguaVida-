@@ -1,0 +1,13 @@
+# Agua Vida - reglas para buscadores
+# Páginas públicas indexables; el tablero, el formulario de reportes y el perfil
+# requieren sesión y no se indexan. Las fotos subidas tampoco se indexan.
+User-agent: *
+Allow: /
+Disallow: /home.html
+Disallow: /reportar.html
+Disallow: /perfil.html
+Disallow: /assets/uploads/
+
+# Reemplazar https://aguavida.example por el dominio real antes de publicar
+# (el mismo cambio aplica a sitemap.xml y a SITE_URL en front-end/js/config.js).
+Sitemap: https://aguavida.example/sitemap.xml

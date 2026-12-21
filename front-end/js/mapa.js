@@ -1,4 +1,7 @@
-const DEFAULT_CENTER = [40.4168, -3.7038];
+const CONFIG = window.AGUAVIDA_CONFIG || {};
+const MAP_CENTER = CONFIG.defaultMapCenter || { lat: -34.6037, lng: -58.3816 };
+const DEFAULT_CENTER = [MAP_CENTER.lat, MAP_CENTER.lng];
+const DEFAULT_ZOOM = CONFIG.defaultMapZoom || 12;
 const GRAVEDAD_COLORS = {
   critico: '#dc3545',
   medio: '#ffc107',
@@ -18,7 +21,7 @@ function escapeHtml(value) {
 }
 
 function initMap() {
-  map = L.map('map').setView(DEFAULT_CENTER, 12);
+  map = L.map('map').setView(DEFAULT_CENTER, DEFAULT_ZOOM);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© OpenStreetMap contributors',
     maxZoom: 19
@@ -68,7 +71,7 @@ function buildPopup(reporte) {
     html += `<small>${escapeHtml(reporte.ubicacion)}</small><br>`;
   }
   if (reporte.fecha) {
-    html += `<small>${escapeHtml(new Date(reporte.fecha).toLocaleString())}</small>`;
+    html += `<small>${escapeHtml(new Date(reporte.fecha).toLocaleString('es-AR'))}</small>`;
   }
   if (foto) {
     html += `<br><img src="${escapeHtml(foto)}" alt="Foto del reporte" style="max-width:200px;border-radius:6px;margin-top:6px">`;
@@ -81,7 +84,7 @@ function renderReportes(reportes) {
   markersLayer.clearLayers();
 
   const bounds = [];
-  reportes.forEach(reporte => {
+  reportes.forEach((reporte) => {
     const lat = Number(reporte.lat);
     const lng = Number(reporte.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
@@ -98,7 +101,8 @@ function renderReportes(reportes) {
     bounds.push([lat, lng]);
   });
 
-  document.getElementById('reportCount').textContent = reportes.length;
+  const count = document.getElementById('reportCount');
+  if (count) count.textContent = String(reportes.length);
   if (bounds.length > 0) {
     map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
   }
@@ -106,14 +110,20 @@ function renderReportes(reportes) {
 
 async function cargarReportes() {
   const errorBox = document.getElementById('mapError');
+  const count = document.getElementById('reportCount');
   try {
     const reportes = await obtenerReportes();
+    if (!Array.isArray(reportes)) throw new Error('Respuesta inesperada del servicio');
     renderReportes(reportes);
-    errorBox.style.display = 'none';
+    if (errorBox) errorBox.style.display = 'none';
   } catch (error) {
     console.error('Error cargando reportes:', error);
-    errorBox.textContent = 'No se pudieron cargar los reportes. ¿Está activo el backend?';
-    errorBox.style.display = 'block';
+    if (count) count.textContent = '—';
+    if (errorBox) {
+      errorBox.textContent =
+        'No pudimos cargar los reportes. Probá de nuevo en unos minutos con el botón de actualizar.';
+      errorBox.style.display = 'block';
+    }
   }
 }
 
@@ -121,17 +131,23 @@ document.addEventListener('DOMContentLoaded', () => {
   initMap();
   cargarReportes();
 
-  document.getElementById('btnRefresh').addEventListener('click', cargarReportes);
-  document.getElementById('btnCenter').addEventListener('click', () => {
-    if (!navigator.geolocation) {
-      map.setView(DEFAULT_CENTER, 12);
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      position => map.setView([position.coords.latitude, position.coords.longitude], 15),
-      () => map.setView(DEFAULT_CENTER, 12)
-    );
-  });
+  const refreshButton = document.getElementById('btnRefresh');
+  if (refreshButton) refreshButton.addEventListener('click', cargarReportes);
+
+  const centerButton = document.getElementById('btnCenter');
+  if (centerButton) {
+    centerButton.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (position) => map.setView([position.coords.latitude, position.coords.longitude], 15),
+        () => map.setView(DEFAULT_CENTER, DEFAULT_ZOOM),
+        { timeout: 10000, maximumAge: 60000 }
+      );
+    });
+  }
 
   const logoutLink = document.getElementById('navLogout');
   if (!isLoggedIn() && logoutLink) {

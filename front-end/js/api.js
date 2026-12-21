@@ -1,16 +1,48 @@
-// Configuración de la API
+// Configuración de la API y almacenamiento de sesión
 const API_BASE_URL = window.AGUAVIDA_CONFIG.API_BASE_URL;
 
 const AUTH_STORAGE_KEYS = ['userUID', 'userEmail', 'userName', 'userToken'];
 
-// Cabecera Authorization con el token de sesión emitido por el backend.
-function authHeaders() {
-  const token = localStorage.getItem('userToken');
-  return token ? { Authorization: `Bearer ${token}` } : {};
+// La sesión vive en localStorage cuando se tilda "Recordame" y en
+// sessionStorage cuando no (se borra al cerrar la pestaña).
+function readSessionValue(key) {
+  const fromSession = sessionStorage.getItem(key);
+  if (fromSession !== null) return fromSession;
+  return localStorage.getItem(key);
 }
 
 function clearSession() {
-  AUTH_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
+  AUTH_STORAGE_KEYS.forEach((key) => {
+    localStorage.removeItem(key);
+    sessionStorage.removeItem(key);
+  });
+}
+
+function writeSessionValues(values, remember) {
+  clearSession();
+  const store = remember ? localStorage : sessionStorage;
+  Object.entries(values).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') {
+      store.setItem(key, String(value));
+    }
+  });
+}
+
+function updateSessionValue(key, value) {
+  const store = sessionStorage.getItem('userUID') !== null ? sessionStorage : localStorage;
+  const other = store === sessionStorage ? localStorage : sessionStorage;
+  other.removeItem(key);
+  if (value === undefined || value === null || value === '') {
+    store.removeItem(key);
+  } else {
+    store.setItem(key, String(value));
+  }
+}
+
+// Cabecera Authorization con el token de sesión emitido por el backend.
+function authHeaders() {
+  const token = readSessionValue('userToken');
+  return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 // Si la sesión expiró o el token no vale, se limpia y se manda al login
@@ -121,11 +153,13 @@ async function obtenerPerfil(uid) {
   return fetchAPI(`/usuarios/${uid}`);
 }
 
-// Función para actualizar perfil
+// Función para actualizar perfil (nombre y teléfono; dirección solo si se envía)
 async function actualizarPerfil(uid, nombre, telefono, direccion) {
+  const body = { nombre, telefono };
+  if (typeof direccion === 'string') body.direccion = direccion;
   return fetchAPI(`/usuarios/${uid}`, {
     method: 'PUT',
-    body: JSON.stringify({ nombre, telefono, direccion })
+    body: JSON.stringify(body)
   });
 }
 

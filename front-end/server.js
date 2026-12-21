@@ -19,7 +19,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com",
   "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://cdnjs.cloudflare.com http://localhost:5000 http://127.0.0.1:5000 http://localhost:5001 http://127.0.0.1:5001",
-  "connect-src 'self' http://localhost:5000 http://127.0.0.1:5000 http://localhost:5001 http://127.0.0.1:5001 https://identitytoolkit.googleapis.com https://*.googleapis.com"
+  "connect-src 'self' http://localhost:5000 http://127.0.0.1:5000 http://localhost:5001 http://127.0.0.1:5001 https://identitytoolkit.googleapis.com https://*.googleapis.com https://fonts.googleapis.com https://fonts.gstatic.com"
 ].join('; ');
 
 app.disable('x-powered-by');

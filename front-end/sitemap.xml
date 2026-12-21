@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Reemplazar https://aguavida.example por el dominio real antes de publicar. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://aguavida.example/</loc>
+  </url>
+  <url>
+    <loc>https://aguavida.example/login.html</loc>
+  </url>
+  <url>
+    <loc>https://aguavida.example/register.html</loc>
+  </url>
+  <url>
+    <loc>https://aguavida.example/mapa.html</loc>
+  </url>
+  <url>
+    <loc>https://aguavida.example/privacidad.html</loc>
+  </url>
+  <url>
+    <loc>https://aguavida.example/terminos.html</loc>
+  </url>
+  <url>
+    <loc>https://aguavida.example/cookies.html</loc>
+  </url>
+</urlset>
