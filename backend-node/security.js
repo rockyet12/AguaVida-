@@ -152,6 +152,8 @@ export function buildContentSecurityPolicy(env = process.env) {
       "'self'",
       'https://identitytoolkit.googleapis.com',
       'https://*.googleapis.com',
+      'https://fonts.googleapis.com',
+      'https://fonts.gstatic.com',
       ...devOrigins,
       ...extraConnect
     ]
@@ -420,7 +422,7 @@ export function createRequireAuth(verifyToken) {
   return async function requireAuth(req, res, next) {
     const token = extractBearerToken(req);
     if (!token) {
-      return res.status(401).json({ error: 'Debes iniciar sesión para realizar esta acción.' });
+      return res.status(401).json({ error: 'Tenés que iniciar sesión para realizar esta acción.' });
     }
     try {
       const user = await verifyToken(token);
