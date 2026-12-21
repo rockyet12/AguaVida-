@@ -169,6 +169,35 @@
   text-decoration: underline;
 }
 
+.forgot-link.is-disabled,
+.forgot-link.is-disabled:hover {
+  color: #6c757d;
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+/* Botones de acceso social deshabilitados (próximamente) */
+.btn-outline-secondary:disabled,
+.btn-outline-secondary.disabled {
+  color: #6c757d;
+  background-color: #f8f9fa;
+  border-color: #dee2e6;
+  opacity: 1;
+}
+
+.btn-outline-secondary:disabled:hover,
+.btn-outline-secondary.disabled:hover {
+  color: #6c757d;
+  background-color: #f8f9fa;
+  border-color: #dee2e6;
+}
+
+.social-buttons-note {
+  font-size: 0.85rem;
+  color: #6c757d;
+  margin-top: 0.5rem;
+}
+
 /* Divider */
 .divider {
   display: flex;

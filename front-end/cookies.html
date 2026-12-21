@@ -4,8 +4,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Política de Cookies - Agua Vida</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <meta name="description" content="Política de cookies y almacenamiento local de Agua Vida: qué claves usamos para la sesión, con qué finalidad y cómo borrarlas.">
+  <link rel="canonical" href="/cookies.html">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <meta name="theme-color" content="#0d6efd">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Agua Vida">
+  <meta property="og:locale" content="es_AR">
+  <meta property="og:title" content="Política de Cookies - Agua Vida">
+  <meta property="og:description" content="Información sobre cookies y almacenamiento local en Agua Vida.">
+  <meta property="og:url" content="/cookies.html">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <link rel="stylesheet" href="/style/global.css">
   <link rel="stylesheet" href="/style/legal.css">
 </head>
@@ -13,7 +26,7 @@
   <nav class="navbar navbar-expand-lg navbar-dark">
     <div class="container">
       <a class="navbar-brand" href="index.html">
-        <i class="fas fa-water"></i> <strong>Agua Vida</strong>
+        <i class="fas fa-water" aria-hidden="true"></i> <strong>Agua Vida</strong>
       </a>
       <div class="d-flex align-items-center gap-2 flex-wrap">
         <a class="nav-link" href="index.html">Inicio</a>
@@ -41,7 +54,8 @@
       <p>
         Las cookies son pequeños archivos que un sitio guarda en el navegador. El almacenamiento local
         (<code>localStorage</code>) es un mecanismo parecido, pero los datos no se envían automáticamente al
-        servidor en cada petición: quedan guardados en tu navegador hasta que se borran.
+        servidor en cada petición: quedan guardados en tu navegador hasta que se borran. También usamos
+        <code>sessionStorage</code>, que se borra cuando cerrás la pestaña.
       </p>
     </section>
 
@@ -49,7 +63,8 @@
       <h2>2. Qué usamos en Agua Vida</h2>
       <p>
         Esta aplicación <strong>no crea cookies propias</strong>. Para mantener la sesión iniciada usamos
-        almacenamiento local del navegador con las siguientes claves:
+        almacenamiento local del navegador con las siguientes claves, en <code>localStorage</code> si marcás
+        «Recordame» al iniciar sesión o en <code>sessionStorage</code> si no lo marcás:
       </p>
       <div class="legal-table-wrapper">
         <table class="legal-table">
@@ -65,26 +80,26 @@
           <tbody>
             <tr>
               <td><code>userUID</code></td>
-              <td>Técnico (localStorage)</td>
+              <td>Técnico (localStorage o sessionStorage)</td>
               <td>Guarda el identificador de tu usuario para saber si hay una sesión iniciada y pedir tu perfil y tus reportes.</td>
-              <td>Hasta cerrar sesión o borrar los datos del navegador.</td>
+              <td>Hasta cerrar sesión o borrar los datos del navegador; si no marcás «Recordame», hasta cerrar la pestaña.</td>
             </tr>
             <tr>
               <td><code>userEmail</code>, <code>userName</code></td>
-              <td>Preferencia de sesión (localStorage)</td>
+              <td>Preferencia de sesión (localStorage o sessionStorage)</td>
               <td>Muestran tu nombre o correo en el tablero y en el perfil sin volver a pedirlos.</td>
-              <td>Hasta cerrar sesión o borrar los datos del navegador.</td>
+              <td>Hasta cerrar sesión o borrar los datos del navegador; si no marcás «Recordame», hasta cerrar la pestaña.</td>
             </tr>
             <tr>
               <td><code>userToken</code></td>
-              <td>Técnico de autenticación (localStorage)</td>
+              <td>Técnico de autenticación (localStorage o sessionStorage)</td>
               <td>
                 Token de sesión firmado por el backend (HMAC-SHA256) que se envía como
                 <code>Authorization: Bearer</code> en las acciones protegidas (crear, editar o borrar reportes y
                 actualizar tu perfil). No es una cookie <code>HttpOnly</code>: el frontend es estático y lo guarda
-                en localStorage.
+                en el navegador.
               </td>
-              <td>7 días por defecto (configurable en el servidor); se borra al cerrar sesión.</td>
+              <td>7 días por defecto (configurable en el servidor); se borra al cerrar sesión. Si no marcaste «Recordame», se guarda en <code>sessionStorage</code> y se borra al cerrar la pestaña.</td>
             </tr>
           </tbody>
         </table>
@@ -109,8 +124,8 @@
     <section class="legal-section">
       <h2>4. Cómo borrar los datos locales</h2>
       <p>
-        Podés cerrar sesión desde la aplicación (eso borra las cuatro claves) o eliminar los datos del sitio desde tu
-        navegador:
+        Podés cerrar sesión desde la aplicación (eso borra las cuatro claves en <code>localStorage</code> y
+        <code>sessionStorage</code>) o eliminar los datos del sitio desde tu navegador:
       </p>
       <ul>
         <li><strong>Chrome/Edge:</strong> Configuración → Privacidad y seguridad → Borrar datos de navegación.</li>
@@ -159,24 +174,19 @@
     <section class="legal-section">
       <h2>7. Contacto</h2>
       <p>
-        Para dudas sobre cookies o datos personales escribinos a
-        <a href="mailto:soporte@aguavida.local">soporte@aguavida.local</a>. Podés leer también la
-        <a href="privacidad.html">política de privacidad</a> y los <a href="terminos.html">términos y condiciones</a>.
+        Para dudas sobre cookies o datos personales:
+        <span data-contact-channel>El canal de contacto se habilitará próximamente.</span>
+        Podés leer también la <a href="privacidad.html">política de privacidad</a> y los
+        <a href="terminos.html">términos y condiciones</a>.
       </p>
     </section>
-
-    <p class="legal-note">
-      Documento base del proyecto Agua Vida. El correo de contacto es un dato de ejemplo (<code>soporte@aguavida.local</code>)
-      y aún no se publican razón social ni domicilio del responsable. Antes de un lanzamiento comercial, completá esos
-      datos y revisá el texto con un asesor legal.
-    </p>
   </main>
 
   <footer class="footer py-4">
     <div class="container">
       <div class="row g-4">
         <div class="col-md-5">
-          <h5><i class="fas fa-water"></i> Agua Vida</h5>
+          <h5><i class="fas fa-water" aria-hidden="true"></i> Agua Vida</h5>
           <p>Plataforma ciudadana para reportar y mejorar el acceso a agua potable.</p>
         </div>
         <div class="col-md-4">
@@ -197,10 +207,13 @@
         </div>
       </div>
       <hr>
-      <p class="text-center mb-0">&copy; 2025 Agua Vida. Todos los derechos reservados.</p>
+      <p class="text-center mb-0">&copy; <span data-current-year>2026</span> Agua Vida. Todos los derechos reservados.</p>
     </div>
   </footer>
 
-  <script src="/js/legal.js"></script>
+  <script src="/js/config.js" defer></script>
+  <script src="/js/site.js" defer></script>
+  <script src="/js/contact.js" defer></script>
+  <script src="/js/legal.js" defer></script>
 </body>
 </html>

@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded', () => {
   button.addEventListener('click', () => {
     ['userUID', 'userEmail', 'userName', 'userToken'].forEach((key) => {
       localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
     });
     if (status) {
       status.textContent = 'Listo: borramos los datos de sesión guardados en este navegador.';

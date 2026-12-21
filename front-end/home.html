@@ -3,18 +3,34 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Agua Vida - Inicio</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <title>Agua Vida - Tablero</title>
+  <meta name="description" content="Tablero de Agua Vida: accedé al mapa de reportes, creá un nuevo reporte de agua y editá tu perfil.">
+  <link rel="canonical" href="/home.html">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <meta name="theme-color" content="#0d6efd">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Agua Vida">
+  <meta property="og:locale" content="es_AR">
+  <meta property="og:title" content="Agua Vida - Tablero">
+  <meta property="og:description" content="Tablero personal de Agua Vida para gestionar tus reportes de agua.">
+  <meta property="og:url" content="/home.html">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <link rel="stylesheet" href="/style/global.css">
   <link rel="stylesheet" href="/style/home.css">
   <link rel="stylesheet" href="/style/legal.css">
 </head>
 <body>
+  <h1 class="visually-hidden">Tablero de Agua Vida</h1>
+
   <nav class="navbar navbar-expand-lg navbar-dark">
     <div class="container">
-      <a class="navbar-brand fs-3 fw-bold" href="/">Agua Vida</a>
-      <div>
-        <span id="bienvenida" class="text-white me-4"></span>
+      <a class="navbar-brand fw-bold" href="/home.html">Agua Vida</a>
+      <div class="d-flex align-items-center gap-3 flex-wrap justify-content-end">
+        <span id="bienvenida" class="text-white"></span>
         <a href="index.html" class="btn btn-outline-light" data-logout>Cerrar sesión</a>
       </div>
     </div>
@@ -23,28 +39,30 @@
   <div class="container mt-5">
     <div class="row g-4">
       <div class="col-md-4">
-        <div class="card-dash" data-href="mapa.html" role="link" tabindex="0">
-          <h3>Ver Mapa</h3>
-          <p>Fugas y fuentes reportadas</p>
-        </div>
+        <a class="card-dash" href="mapa.html">
+          <h2>Ver mapa</h2>
+          <p>Fugas y problemas reportados</p>
+        </a>
       </div>
       <div class="col-md-4">
-        <div class="card-dash" data-href="reportar.html" role="link" tabindex="0">
-          <h3>Reportar</h3>
-          <p>Nueva fuga o llave pública</p>
-        </div>
+        <a class="card-dash" href="reportar.html">
+          <h2>Reportar</h2>
+          <p>Nuevo problema de agua</p>
+        </a>
       </div>
       <div class="col-md-4">
-        <div class="card-dash" data-href="perfil.html" role="link" tabindex="0">
-          <h3>Mi Perfil</h3>
-          <p>Mis reportes y estadísticas</p>
-        </div>
+        <a class="card-dash" href="perfil.html">
+          <h2>Mi perfil</h2>
+          <p>Mis reportes y datos de perfil</p>
+        </a>
       </div>
     </div>
 
     <div class="stats mt-5">
-      <h2 class="text-white">En tu ciudad ya se han reportado <span id="totalReportes">0</span> problemas de agua</h2>
-      <h4 class="text-white-50">¡Gracias por cuidar el agua!</h4>
+      <h2 class="text-white">En la comunidad ya se reportaron <span id="totalReportes">…</span> reportes</h2>
+      <p id="reportesStatus" class="text-white-50 small mt-2" role="status" aria-live="polite"></p>
+      <button type="button" id="btnReintentar" class="btn btn-outline-light btn-sm d-none">Reintentar</button>
+      <h4 class="text-white-50 mt-3">¡Gracias por cuidar el agua!</h4>
     </div>
   </div>
 
@@ -56,12 +74,14 @@
         <a href="cookies.html">Política de cookies</a>
         <a href="/">Ir a la portada</a>
       </div>
+      <p class="text-center mb-0 mt-2">&copy; <span data-current-year>2026</span> Agua Vida. Todos los derechos reservados.</p>
     </div>
   </footer>
 
-  <script src="/js/config.js"></script>
-  <script src="/js/api.js"></script>
-  <script src="/js/auth.js"></script>
-  <script src="/js/home.js"></script>
+  <script src="/js/config.js" defer></script>
+  <script src="/js/site.js" defer></script>
+  <script src="/js/api.js" defer></script>
+  <script src="/js/auth.js" defer></script>
+  <script src="/js/home.js" defer></script>
 </body>
 </html>

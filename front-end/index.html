@@ -3,9 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Agua Vida - Reporta Problemas de Agua</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <title>Agua Vida - Reportá Problemas de Agua</title>
+  <meta name="description" content="Agua Vida es una plataforma ciudadana para reportar problemas de agua (fugas, falta de servicio, baja presión) con fotos y ubicación en un mapa público.">
+  <link rel="canonical" href="/index.html">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <meta name="theme-color" content="#0d6efd">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Agua Vida">
+  <meta property="og:locale" content="es_AR">
+  <meta property="og:title" content="Agua Vida - Reportá Problemas de Agua">
+  <meta property="og:description" content="Reportá problemas de agua en tu zona con fotos y ubicación, y consultá los reportes públicos en el mapa.">
+  <meta property="og:url" content="/index.html">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <link rel="stylesheet" href="/style/global.css">
   <link rel="stylesheet" href="/style/index.css">
   <link rel="stylesheet" href="/style/legal.css">
@@ -15,17 +28,17 @@
   <nav class="navbar navbar-expand-lg navbar-dark fixed-top">
     <div class="container">
       <a class="navbar-brand" href="/">
-        <i class="fas fa-water"></i> <strong>Agua Vida</strong>
+        <i class="fas fa-water" aria-hidden="true"></i> <strong>Agua Vida</strong>
       </a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Mostrar u ocultar menú">
         <span class="navbar-toggler-icon"></span>
       </button>
       <div class="collapse navbar-collapse" id="navbarNav">
-        <ul class="navbar-nav ms-auto">
+        <ul class="navbar-nav ms-auto align-items-lg-center">
           <li class="nav-item"><a class="nav-link" href="#features">Características</a></li>
-          <li class="nav-item"><a class="nav-link" href="#about">Sobre Nosotros</a></li>
-          <li class="nav-item"><a class="nav-link" href="login.html" class="btn-login">Iniciar Sesión</a></li>
-          <li class="nav-item"><a class="nav-link" href="register.html" class="btn-register">Registrarse</a></li>
+          <li class="nav-item"><a class="nav-link" href="#about">Sobre nosotros</a></li>
+          <li class="nav-item"><a class="nav-link btn-login" href="login.html" id="navLoginLink">Iniciar sesión</a></li>
+          <li class="nav-item"><a class="nav-link btn-register" href="register.html" id="navRegisterLink">Registrarse</a></li>
         </ul>
       </div>
     </div>
@@ -40,19 +53,19 @@
             <span class="gradient-text">Agua Limpia</span> <br>
             <span class="gradient-text">Comunidad Fuerte</span>
           </h1>
-          <p class="hero-subtitle">Reporta problemas de agua en tu zona y ayuda a tu comunidad a acceder a agua potable de calidad.</p>
+          <p class="hero-subtitle">Reportá problemas de agua en tu zona y ayudá a tu comunidad a acceder a agua potable de calidad.</p>
           <div class="hero-buttons">
             <a href="register.html" class="btn btn-primary btn-lg">
-              <i class="fas fa-sign-in-alt"></i> Comenzar Ahora
+              <i class="fas fa-user-plus" aria-hidden="true"></i> Comenzar ahora
             </a>
             <a href="#features" class="btn btn-outline-primary btn-lg">
-              <i class="fas fa-arrow-down"></i> Conocer Más
+              <i class="fas fa-arrow-down" aria-hidden="true"></i> Conocé más
             </a>
           </div>
         </div>
         <div class="col-lg-6">
           <div class="hero-image">
-            <i class="fas fa-water"></i>
+            <i class="fas fa-water" aria-hidden="true"></i>
           </div>
         </div>
       </div>
@@ -63,8 +76,8 @@
   <section id="features" class="features py-5">
     <div class="container">
       <div class="section-header text-center mb-5">
-        <h2>¿Por Qué Elegir Agua Vida?</h2>
-        <p>Herramientas simples y poderosas para mejorar el acceso al agua</p>
+        <h2>¿Por qué elegir Agua Vida?</h2>
+        <p>Herramientas simples para mejorar el acceso al agua</p>
       </div>
 
       <div class="row g-4">
@@ -72,10 +85,10 @@
         <div class="col-lg-4 col-md-6">
           <div class="feature-card">
             <div class="feature-icon bg-primary">
-              <i class="fas fa-map-marker-alt"></i>
+              <i class="fas fa-map-marker-alt" aria-hidden="true"></i>
             </div>
-            <h3>Ubicación en Mapa</h3>
-            <p>Visualiza todos los reportes de tu zona en un mapa interactivo en tiempo real.</p>
+            <h3>Mapa interactivo</h3>
+            <p>Ubicá los reportes publicados en un mapa interactivo hecho con Leaflet y OpenStreetMap.</p>
           </div>
         </div>
 
@@ -83,10 +96,10 @@
         <div class="col-lg-4 col-md-6">
           <div class="feature-card">
             <div class="feature-icon bg-info">
-              <i class="fas fa-camera"></i>
+              <i class="fas fa-camera" aria-hidden="true"></i>
             </div>
-            <h3>Adjunta Fotos</h3>
-            <p>Sube imágenes para documentar los problemas y ayudar en la verificación.</p>
+            <h3>Adjuntá fotos</h3>
+            <p>Sumá hasta 5 fotos por reporte para documentar el problema y ayudar a verificarlo.</p>
           </div>
         </div>
 
@@ -94,43 +107,43 @@
         <div class="col-lg-4 col-md-6">
           <div class="feature-card">
             <div class="feature-icon bg-success">
-              <i class="fas fa-comments"></i>
+              <i class="fas fa-shield-alt" aria-hidden="true"></i>
             </div>
-            <h3>Comunidad Activa</h3>
-            <p>Conecta con otros usuarios y compartir información sobre problemas locales.</p>
+            <h3>Seguridad</h3>
+            <p>Usamos autenticación con Firebase, permisos por usuario y buenas prácticas de seguridad para proteger tus datos.</p>
           </div>
         </div>
 
         <!-- Feature 4 -->
         <div class="col-lg-4 col-md-6">
           <div class="feature-card">
-            <div class="feature-icon bg-warning">
-              <i class="fas fa-bell"></i>
+            <div class="feature-icon bg-secondary">
+              <i class="fas fa-comments" aria-hidden="true"></i>
             </div>
-            <h3>Notificaciones</h3>
-            <p>Recibe actualizaciones sobre el estado de tus reportes.</p>
+            <h3>Comunidad y comentarios <span class="badge text-bg-secondary">Próximamente</span></h3>
+            <p>Estamos trabajando en un espacio para comentar cada reporte con la comunidad. Todavía no está disponible.</p>
           </div>
         </div>
 
         <!-- Feature 5 -->
         <div class="col-lg-4 col-md-6">
           <div class="feature-card">
-            <div class="feature-icon bg-danger">
-              <i class="fas fa-chart-bar"></i>
+            <div class="feature-icon bg-warning">
+              <i class="fas fa-bell" aria-hidden="true"></i>
             </div>
-            <h3>Estadísticas</h3>
-            <p>Visualiza tendencias y patrones de problemas de agua en tu región.</p>
+            <h3>Notificaciones <span class="badge text-bg-secondary">Próximamente</span></h3>
+            <p>Vamos a avisarte cuando cambie el estado de tus reportes. Todavía no está disponible.</p>
           </div>
         </div>
 
         <!-- Feature 6 -->
         <div class="col-lg-4 col-md-6">
           <div class="feature-card">
-            <div class="feature-icon bg-secondary">
-              <i class="fas fa-shield-alt"></i>
+            <div class="feature-icon bg-danger">
+              <i class="fas fa-chart-bar" aria-hidden="true"></i>
             </div>
-            <h3>Seguridad</h3>
-            <p>Usamos autenticación con Firebase, permisos por usuario y buenas prácticas de seguridad para proteger tus datos.</p>
+            <h3>Estadísticas y tendencias <span class="badge text-bg-secondary">Próximamente</span></h3>
+            <p>Estamos trabajando en estadísticas por zona y tendencias. Todavía no está disponible.</p>
           </div>
         </div>
       </div>
@@ -138,31 +151,32 @@
   </section>
 
   <!-- Stats Section (métricas cualitativas: no publicamos cifras inventadas) -->
-  <section class="stats py-5 bg-light">
+  <section class="stats py-5 bg-light" aria-labelledby="stats-title">
     <div class="container">
+      <h2 id="stats-title" class="visually-hidden">Resumen de funciones</h2>
       <div class="row text-center">
         <div class="col-md-3">
           <div class="stat">
-            <h3 class="stat-number"><i class="fas fa-map-marked-alt"></i></h3>
-            <p class="stat-label">Mapa en tiempo real</p>
+            <div class="stat-number" aria-hidden="true"><i class="fas fa-map-marked-alt"></i></div>
+            <h3 class="stat-label">Mapa interactivo</h3>
           </div>
         </div>
         <div class="col-md-3">
           <div class="stat">
-            <h3 class="stat-number"><i class="fas fa-camera"></i></h3>
-            <p class="stat-label">Reportes con fotos</p>
+            <div class="stat-number" aria-hidden="true"><i class="fas fa-camera"></i></div>
+            <h3 class="stat-label">Reportes con fotos</h3>
           </div>
         </div>
         <div class="col-md-3">
           <div class="stat">
-            <h3 class="stat-number"><i class="fas fa-users"></i></h3>
-            <p class="stat-label">Comunidad colaborativa</p>
+            <div class="stat-number" aria-hidden="true"><i class="fas fa-globe"></i></div>
+            <h3 class="stat-label">Reportes públicos</h3>
           </div>
         </div>
         <div class="col-md-3">
           <div class="stat">
-            <h3 class="stat-number"><i class="fas fa-clipboard-check"></i></h3>
-            <p class="stat-label">Seguimiento de casos</p>
+            <div class="stat-number" aria-hidden="true"><i class="fas fa-map-pin"></i></div>
+            <h3 class="stat-label">Reportes georreferenciados</h3>
           </div>
         </div>
       </div>
@@ -175,18 +189,18 @@
       <div class="row align-items-center">
         <div class="col-lg-6">
           <div class="about-image">
-            <i class="fas fa-users"></i>
+            <i class="fas fa-users" aria-hidden="true"></i>
           </div>
         </div>
         <div class="col-lg-6">
           <div class="about-content">
             <h2>Sobre Agua Vida</h2>
-            <p>Somos una plataforma dedicada a mejorar el acceso a agua potable en las comunidades. Creemos que mediante la transparencia y la participación ciudadana, podemos generar cambios reales en la distribución y calidad del agua.</p>
+            <p>Agua Vida es una plataforma dedicada a mejorar el acceso a agua potable en las comunidades. Creemos que mediante la transparencia y la participación ciudadana se pueden generar cambios reales en la distribución y calidad del agua.</p>
             <ul class="about-list">
-              <li><i class="fas fa-check"></i> Reportes en tiempo real</li>
-              <li><i class="fas fa-check"></i> Seguimiento de casos</li>
-              <li><i class="fas fa-check"></i> Comunidad colaborativa</li>
-              <li><i class="fas fa-check"></i> Mapa público de problemas de agua</li>
+              <li><i class="fas fa-check" aria-hidden="true"></i> Reportes georreferenciados con fotos</li>
+              <li><i class="fas fa-check" aria-hidden="true"></i> Mapa público de problemas de agua</li>
+              <li><i class="fas fa-check" aria-hidden="true"></i> Consulta abierta de reportes sin iniciar sesión</li>
+              <li><i class="fas fa-clock" aria-hidden="true"></i> Seguimiento de casos y notificaciones: próximamente</li>
             </ul>
           </div>
         </div>
@@ -197,10 +211,10 @@
   <!-- CTA Section -->
   <section class="cta py-5 text-center">
     <div class="container">
-      <h2>¿Listo para Hacer la Diferencia?</h2>
+      <h2>¿Listo para hacer la diferencia?</h2>
       <p>Sumate a la comunidad que ya reporta y ayuda a cuidar el agua de su zona</p>
       <a href="register.html" class="btn btn-primary btn-lg mt-3">
-        <i class="fas fa-user-plus"></i> Registrarse Ahora
+        <i class="fas fa-user-plus" aria-hidden="true"></i> Registrate ahora
       </a>
     </div>
   </section>
@@ -210,14 +224,15 @@
     <div class="container">
       <div class="row">
         <div class="col-md-4">
-          <h5><i class="fas fa-water"></i> Agua Vida</h5>
+          <h5><i class="fas fa-water" aria-hidden="true"></i> Agua Vida</h5>
           <p>Plataforma para reportar y mejorar el acceso a agua potable.</p>
+          <p class="mb-0"><span data-contact-channel>Canal de contacto: próximamente.</span></p>
         </div>
         <div class="col-md-4">
-          <h5>Enlaces Rápidos</h5>
+          <h5>Enlaces rápidos</h5>
           <ul class="footer-links">
             <li><a href="/">Inicio</a></li>
-            <li><a href="login.html">Iniciar Sesión</a></li>
+            <li><a href="login.html">Iniciar sesión</a></li>
             <li><a href="register.html">Registrarse</a></li>
             <li><a href="privacidad.html">Política de privacidad</a></li>
             <li><a href="terminos.html">Términos y condiciones</a></li>
@@ -225,21 +240,27 @@
           </ul>
         </div>
         <div class="col-md-4">
-          <h5>Síguenos</h5>
-          <div class="social-links">
-            <a href="#" class="social-link" aria-label="Facebook"><i class="fab fa-facebook"></i></a>
-            <a href="#" class="social-link" aria-label="Twitter"><i class="fab fa-twitter"></i></a>
-            <a href="#" class="social-link" aria-label="Instagram"><i class="fab fa-instagram"></i></a>
+          <h5>Redes sociales</h5>
+          <div class="social-links" aria-label="Redes sociales: próximamente">
+            <span class="social-link is-disabled" role="img" aria-label="Facebook: próximamente"><i class="fab fa-facebook" aria-hidden="true"></i></span>
+            <span class="social-link is-disabled" role="img" aria-label="Twitter: próximamente"><i class="fab fa-twitter" aria-hidden="true"></i></span>
+            <span class="social-link is-disabled" role="img" aria-label="Instagram: próximamente"><i class="fab fa-instagram" aria-hidden="true"></i></span>
           </div>
+          <p class="social-note">Próximamente vamos a publicar nuestras redes oficiales.</p>
         </div>
       </div>
       <hr>
       <div class="text-center">
-        <p>&copy; 2025 Agua Vida. Todos los derechos reservados.</p>
+        <p>&copy; <span data-current-year>2026</span> Agua Vida. Todos los derechos reservados.</p>
       </div>
     </div>
   </footer>
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous" defer></script>
+  <script src="/js/config.js" defer></script>
+  <script src="/js/site.js" defer></script>
+  <script src="/js/api.js" defer></script>
+  <script src="/js/auth.js" defer></script>
+  <script src="/js/contact.js" defer></script>
 </body>
 </html>

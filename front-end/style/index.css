@@ -171,19 +171,31 @@
 }
 
 .stat-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 2.5rem;
-  font-weight: 800;
-  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  margin-bottom: 0.5rem;
+  line-height: 1;
+  color: var(--primary-color);
+  margin-bottom: 0.75rem;
+}
+
+.stat-number i {
+  color: var(--primary-color);
+  -webkit-text-fill-color: var(--primary-color);
+  background: none;
 }
 
 .stat-label {
   font-size: 1rem;
   color: #666;
   font-weight: 500;
+  margin-bottom: 0;
+}
+
+.feature-card .badge {
+  font-size: 0.75rem;
+  vertical-align: middle;
 }
 
 /* About Section */
@@ -313,6 +325,21 @@
 .social-link:hover {
   background-color: var(--primary-color);
   transform: translateY(-3px);
+}
+
+.social-link.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.social-link.is-disabled:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+  transform: none;
+}
+
+.social-note {
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
 }
 
 .footer hr {
